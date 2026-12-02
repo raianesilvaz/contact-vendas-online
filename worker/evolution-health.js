@@ -1,6 +1,12 @@
 function reply(status, body) {
   return Response.json(body, {status, headers: {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }
+function contactPhone(key) {
+  const jid=String(key?.remoteJid||'');
+  const candidate=jid.endsWith('@s.whatsapp.net')?jid:jid.endsWith('@lid')?String(key?.remoteJidAlt||''):'';
+  const match=/^([1-9][0-9]{6,14})@s\.whatsapp\.net$/.exec(candidate);
+  return match?'+'+match[1]:'';
+}
 export async function evolutionHealth(request, env) {
   if (!['GET','POST'].includes(request.method)) return reply(405,{error:'Método não permitido.'});
   const authorization = request.headers.get('Authorization');
@@ -52,7 +58,7 @@ export async function evolutionHealth(request, env) {
     if(readHistory){
       const records=data?.messages?.records;
       if(!Array.isArray(records))return reply(502,{error:'Formato de histórico inesperado.'});
-      const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||'[Mensagem não textual]').slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
+      const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,phone:contactPhone(x.key),name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||'[Mensagem não textual]').slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
       return reply(200,{ok:true,messages});
     }
     if(request.method==='POST'){
