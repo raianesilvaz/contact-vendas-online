@@ -8,15 +8,20 @@ export async function evolutionHealth(request, env) {
   let stage = 'sessão';
   let timer;
   try {
-    const headers = {Authorization:authorization,apikey:env.SUPABASE_PUBLISHABLE_KEY};
-    const identity = await fetch(env.SUPABASE_URL+'/auth/v1/user',{headers,redirect:'error'});
+    const base = 'https://loemekgsmzijuccekfei.supabase.co';
+    const key = env.SUPABASE_PUBLISHABLE_KEY;
+    if (!key || typeof key !== 'string') return reply(503,{error:'Variável SUPABASE_PUBLISHABLE_KEY ausente no Worker.'});
+    const headers = {Authorization:authorization,apikey:key};
+    stage = 'requisição de sessão';
+    const identity = await fetch(base+'/auth/v1/user',{headers,redirect:'error'});
     if (!identity.ok) return reply(identity.status===401||identity.status===403?401:503,{error:'Não foi possível validar a sessão.'});
+    stage = 'leitura da sessão';
     const user = await identity.json();
     if (!user.id) return reply(401,{error:'Sessão inválida.'});
     stage = 'perfil';
-    const url = new URL(env.SUPABASE_URL+'/rest/v1/profiles');
+    const url = new URL(base+'/rest/v1/profiles');
     url.search = new URLSearchParams({select:'role,active',id:'eq.'+user.id,limit:'1'});
-    const profiles = await fetch(url,{headers,redirect:'error'});
+    const profiles = await fetch(url.toString(),{headers,redirect:'error'});
     if (!profiles.ok) return reply(503,{error:'Não foi possível validar o perfil.'});
     const [profile] = await profiles.json();
     if (profile?.active !== true || profile.role !== 'admin') return reply(403,{error:'Acesso exclusivo do administrador.'});
