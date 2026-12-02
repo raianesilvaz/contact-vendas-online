@@ -32,12 +32,14 @@ export async function evolutionHealth(request, env) {
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 90000);
     let endpoint='/instance/fetchInstances', method='GET', body;
+    let readHistory=false, requestedJid='';
     if(request.method==='POST'){
       if(request.headers.get('Origin')!==new URL(request.url).origin) return reply(403,{error:'Origem inválida.'});
       let input; try{input=await request.json()}catch{return reply(400,{error:'Dados inválidos.'})}
       const name=typeof input.name==='string'?input.name.trim():'';
       if(!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,59}$/.test(name))return reply(400,{error:'Use um nome de até 60 caracteres, sem acentos.'});
-      if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
+      if(input.action==='history'){readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
+      else if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
       else return reply(400,{error:'Ação inválida.'});
@@ -47,6 +49,12 @@ export async function evolutionHealth(request, env) {
     });
     if (!upstream.ok) return reply(502,{error:'Evolution retornou HTTP '+upstream.status+'.'});
     const data = await upstream.json();
+    if(readHistory){
+      const records=data?.messages?.records;
+      if(!Array.isArray(records))return reply(502,{error:'Formato de histórico inesperado.'});
+      const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||'[Mensagem não textual]').slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
+      return reply(200,{ok:true,messages});
+    }
     if(request.method==='POST'){
       const qr=data?.qrcode?.base64||data?.base64;
       return reply(200,{ok:true,qr:typeof qr==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(qr)&&qr.length<500000?qr:null});
