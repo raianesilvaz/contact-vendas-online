@@ -85,7 +85,7 @@
           }
         }
         for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue');
+        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v2');
         if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
         const active=queue.map(c=>{
           const jid=c.instance_name+'|'+c.jid;
@@ -94,7 +94,7 @@
           recentByChat[jid]=recent;
           const previous=conversations.find(m=>m.jid===jid);
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,cycleId:c.cycle_id,cycleStatus:c.status,mine:c.mine===true};
+          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,cycleId:c.cycle_id,cycleStatus:c.status,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
       } catch (error) {
