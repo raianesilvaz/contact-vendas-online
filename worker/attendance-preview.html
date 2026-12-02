@@ -255,7 +255,7 @@ async function refresh() {
   }
   renderConnection();renderList();
   if(wasConnected!==connected())renderChat();else renderMessages();
- }catch(error){if(epoch===chatEpoch){connection.error=error.message;renderConnection();}}
+ }catch(error){if(epoch===chatEpoch){connection.error=error.message;renderConnection();$('queue-note').textContent='Falha na consulta: '+error.message;notify(error.message);}}
  finally{refreshRunning=false;}
 }
 function openConnection(){confirmingDisconnect=false;renderConnection();$('connection-dialog').showModal();}
