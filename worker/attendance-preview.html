@@ -60,7 +60,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas</button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA</button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos</button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> WhatsApp individual · Piloto</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas</button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA</button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos</button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto somente leitura</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -145,16 +145,16 @@ function clearChat() {
  detailsOpen=!compact.matches;
  $('board').classList.remove('active-thread');
 }
-let activeQueue='mine';
+let activeQueue='all';
 function renderList() {
- const queueThreads=activeQueue==='ai'?[]:threads;
- $('queue-note').textContent=activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Conversas disponíveis no seu WhatsApp conectado.':'Conversas do seu WhatsApp conectado.';
+ const queueThreads=activeQueue==='all'?threads:[];
+ $('queue-note').textContent=activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Histórico recente dos números conectados (teste).':'Nenhum atendimento assumido nesta prévia.';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p></span><span class="thread-time">${time(person.at)}</span></button>`
- ).join('')||`<div class="empty"><strong>${activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'Aguardando integração da IA.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Conecte seu número para começar.'}</div>`;
+ ).join('')||`<div class="empty"><strong>${activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'Aguardando integração da IA.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
  const log=$('messages');if(!log)return;
@@ -192,7 +192,7 @@ function renderIdentity() {
 function renderChat() {
  const panel=$('conversation'),details=$('details');
  if(!selected||!connected()){
-  panel.innerHTML=`<div class="empty"><strong>${connected()?'Selecione uma conversa':'Conecte seu WhatsApp'}</strong>${connected()?'Escolha uma conversa ou clique em Nova conversa.':'Use o botão acima para vincular seu número.'}</div>`;
+  panel.innerHTML=`<div class="empty"><strong>${connected()?'Selecione uma conversa':'Aguardando Evolution'}</strong>${connected()?'Escolha uma conversa para consultar as mensagens.':'Confira a conexão em Configurações → Números.'}</div>`;
   details.replaceChildren();
   renderDetailsVisibility();
   return;
@@ -298,11 +298,13 @@ document.querySelectorAll('[data-queue]').forEach(button=>button.onclick=()=>{
 $('search-input').oninput=renderList;
 $('list').onclick=event=>{
  const item=event.target.closest('[data-jid]');if(!item)return;
- selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=[];
+ chatEpoch++;selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=[];
  if(compact.matches)detailsOpen=false;
  $('board').classList.add('active-thread');renderList();renderChat();refresh();
 };
 document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
+$('connection').hidden=true;$('new-conversation').hidden=true;
+const pilotStyle=document.createElement('style');pilotStyle.textContent='.composer{display:none!important} #connection,#new-conversation{display:none!important}';document.head.append(pilotStyle);
 renderConnection();renderList();renderChat();refresh();
 setInterval(()=>{if(!document.hidden)refresh();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
