@@ -56,12 +56,13 @@
         };
         const health=await call();
         const numbers=(health.numbers||[]).filter(n=>n.state==='open');
-        const conversations=[],messages=[];
+        const conversations=[],messages=[],recentByChat=Object.create(null);
         for(const n of numbers){
           const history=await call({action:'history',name:n.name});
           const grouped=new Map();
           for(const m of history.messages||[]){
             const key=n.name+'|'+m.jid;
+            (recentByChat[key] ||= []).push(m);
             const prev=grouped.get(key);
             if(!prev||m.at>prev.at)grouped.set(key,{...m,jid:key,phone:m.jid.endsWith('@s.whatsapp.net')?'+'+m.jid.split('@')[0]:'',name:m.name||prev?.name||''});
             else if(!prev.name&&m.name)prev.name=m.name;
@@ -75,7 +76,8 @@
             }
           }
         }
-        if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:conversations.sort((a,b)=>b.at-a.at),messages}});
+        for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
+        if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:conversations.sort((a,b)=>b.at-a.at),messages,recentByChat}});
       } catch (error) {
         reply({error:error.message||'Não foi possível consultar a Evolution.'});
       }
