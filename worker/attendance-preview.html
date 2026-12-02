@@ -127,7 +127,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small>—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small>—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto somente leitura</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -218,9 +218,12 @@ function clearChat() {
 let activeQueue='all';
 let recentByChat={};
 function renderList() {
- const queueThreads=activeQueue==='all'?threads:[];
+ const mine=threads.filter(p=>p.mine===true), ai=threads.filter(p=>p.cycleStatus==='ai');
+ const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:ai;
+ $('mine-count').textContent=loading()||loadError()?'—':String(mine.length);
+ $('ai-count').textContent=loading()||loadError()?'—':String(ai.length);
  $('all-count').textContent=String(threads.length);
- $('queue-note').textContent=activeQueue==='waiting'?'Fila de espera ainda não integrada.':activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Histórico recente dos números conectados (teste).':'Nenhum atendimento assumido nesta prévia.';
+ $('queue-note').textContent=activeQueue==='waiting'?'Fila de espera ainda não integrada.':activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Todos os atendimentos ativos.':'Atendimentos sob sua responsabilidade.';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
  if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
  if(loadError()){$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
@@ -274,7 +277,7 @@ function renderChat() {
  }
  const person=selected;
  panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" disabled title="Disponível após integração dos ciclos">Assumir</button><button class="btn" disabled>Transferir</button><button class="btn" disabled>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
- <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · Histórico recente · Somente leitura</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
+ <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.mine?'Sob sua responsabilidade':person.cycleStatus==='human'?'Em atendimento':person.cycleStatus==='ai'?'Atendimento IA':'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
  <form class="composer" id="composer"><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose"><span>Envio de mensagens ainda não habilitado.</span><div class="compose-line"><button class="btn icon" disabled aria-label="Anexos">+</button><input disabled placeholder="Digite uma mensagem..."><button class="btn primary" disabled>${icon('send')}</button></div></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
