@@ -146,6 +146,7 @@ function clearChat() {
  $('board').classList.remove('active-thread');
 }
 let activeQueue='all';
+let recentByChat={};
 function renderList() {
  const queueThreads=activeQueue==='all'?threads:[];
  $('queue-note').textContent=activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Histórico recente dos números conectados (teste).':'Nenhum atendimento assumido nesta prévia.';
@@ -245,9 +246,9 @@ async function refresh() {
  try{
   const data=await request('status',{jid:requested});
   if(changingConnection||epoch!==chatEpoch)return;
-  connection=data;threads=data.conversations||[];
+  connection=data;threads=data.conversations||[];recentByChat=data.recentByChat||{};
   if(!connected()&&wasConnected)clearChat();
-  else if(requested&&requested===selected?.jid)messages=data.messages||[];
+  else if(selected?.jid)messages=recentByChat[selected.jid]||[];
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
   if(contact&&(contact.name!==selected.name||contact.phone!==selected.phone)){
    Object.assign(selected,{name:contact.name,phone:contact.phone});
@@ -291,16 +292,16 @@ $('new-form').onsubmit=event=>{
 document.querySelectorAll('[data-queue]').forEach(button=>button.onclick=()=>{
  if(activeQueue===button.dataset.queue)return;
  activeQueue=button.dataset.queue;
- chatEpoch++;selected=null;messages=[];
+ selected=null;messages=[];
  $('board').classList.remove('active-thread');
- renderList();renderChat();refresh();
+ renderList();renderChat();
 });
 $('search-input').oninput=renderList;
 $('list').onclick=event=>{
  const item=event.target.closest('[data-jid]');if(!item)return;
- chatEpoch++;selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=[];
+ selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=recentByChat[selected?.jid]||[];
  if(compact.matches)detailsOpen=false;
- $('board').classList.add('active-thread');renderList();renderChat();refresh();
+ $('board').classList.add('active-thread');renderList();renderChat();
 };
 document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 $('connection').hidden=true;$('new-conversation').hidden=true;
