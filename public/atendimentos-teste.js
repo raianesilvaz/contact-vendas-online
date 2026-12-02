@@ -12,8 +12,8 @@
     status.textContent = 'Entre no CONTACT e depois reabra este link para testar a tela.';
     login.hidden = false;
   };
-  const connector = 'https://contact-whatsapp.onrender.com';
-  const methods = {status:'GET',connect:'POST',disconnect:'POST',send:'POST'};
+  
+  const methods = {status:'GET'};
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -47,16 +47,37 @@
         const accessToken = data.session?.access_token;
         if (!accessToken) return showLogin();
         if (signedOut) return;
-        const url=new URL(`/api/whatsapp/personal/${action}`,connector);
-        if (action==='status'&&typeof payload?.jid==='string') url.searchParams.set('jid',payload.jid.slice(0,60));
-        const body=action==='send'?JSON.stringify({message:payload?.message,jid:payload?.jid,phone:payload?.phone}):undefined;
-        const res=await fetch(url,{method:methods[action],headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},body,cache:'no-store',redirect:'error'});
-        if (res.status === 401 || res.status === 403) return showLogin();
-        const value=await res.json();
-        if (signedOut) return;
-        return res.ok?reply({value}):reply({error:value.error||'Não foi possível concluir esta operação.'});
-      } catch {
-        reply({error:'Não foi possível consultar o conector. Tente novamente.'});
+        const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
+        const call=async body=>{
+          const res=await fetch('/api/evolution/health',{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'});
+          const value=await res.json();
+          if(!res.ok)throw Error(value.error||'Falha na Evolution.');
+          return value;
+        };
+        const health=await call();
+        const numbers=(health.numbers||[]).filter(n=>n.state==='open');
+        const conversations=[],messages=[];
+        for(const n of numbers){
+          const history=await call({action:'history',name:n.name});
+          const grouped=new Map();
+          for(const m of history.messages||[]){
+            const key=n.name+'|'+m.jid;
+            const prev=grouped.get(key);
+            if(!prev||m.at>prev.at)grouped.set(key,{...m,jid:key,phone:m.jid.endsWith('@s.whatsapp.net')?'+'+m.jid.split('@')[0]:'',name:m.name||prev?.name||''});
+            else if(!prev.name&&m.name)prev.name=m.name;
+          }
+          conversations.push(...grouped.values());
+          if(typeof payload?.jid==='string'&&payload.jid.startsWith(n.name+'|')){
+            const jid=payload.jid.slice(n.name.length+1);
+            if(/^\d+@(s\.whatsapp\.net|lid)$/.test(jid)){
+              const detail=await call({action:'history',name:n.name,jid});
+              messages.push(...(detail.messages||[]).sort((a,b)=>a.at-b.at));
+            }
+          }
+        }
+        if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:conversations.sort((a,b)=>b.at-a.at),messages}});
+      } catch (error) {
+        reply({error:error.message||'Não foi possível consultar a Evolution.'});
       }
     });
     const markup = await response.text();
