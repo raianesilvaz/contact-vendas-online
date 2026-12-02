@@ -70,8 +70,8 @@
           if(typeof payload?.jid==='string'&&payload.jid.startsWith(n.name+'|')){
             const jid=payload.jid.slice(n.name.length+1);
             if(/^\d+@(s\.whatsapp\.net|lid)$/.test(jid)){
-              const detail=await call({action:'history',name:n.name,jid});
-              messages.push(...(detail.messages||[]).sort((a,b)=>a.at-b.at));
+              const recent=(history.messages||[]).filter(m=>m.jid===jid);
+              messages.push(...recent.sort((a,b)=>a.at-b.at));
             }
           }
         }
