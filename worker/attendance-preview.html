@@ -109,7 +109,8 @@
 @media(max-width:1100px) and (min-width:891px){.board.with-details{grid-template-columns:230px minmax(0,1fr) 210px}.chat-actions .btn{font-size:11px;padding:5px 6px}.chat-top{gap:6px;padding:8px}}
 @media(max-width:890px){.board,.board.with-details{grid-template-columns:minmax(210px,.8fr) minmax(0,1.5fr)}.chat-actions .btn{font-size:10px;padding:4px}.messages{padding:12px}}
 @media(max-width:610px){.board,.board.with-details{display:block}.chat-top{height:auto;min-height:60px}.chat-actions{width:100%}}
-.sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}</style>
+.sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}.owner-tag.human{background:#e1edff;color:#23549a;border-color:#b5cef2}.owner-tag.waiting{background:#fff2d2;color:#805500;border-color:#e8d39c}.owner-tag.ai{background:#eee5fc;color:#65419a;border-color:#d4c2ef}.owner-tag{white-space:normal;overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -217,6 +218,8 @@ function clearChat() {
 }
 let activeQueue='all';
 let recentByChat={};
+const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?'Agente IA':'Aguardando';
+const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'?'ai':'waiting';
 function renderList() {
  const mine=threads.filter(p=>p.mine===true), ai=threads.filter(p=>p.cycleStatus==='ai');
  const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:ai;
@@ -230,7 +233,7 @@ function renderList() {
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
-  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span></span><span class="thread-time">${time(person.at)}</span></button>`
+  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span></span><span class="thread-time">${time(person.at)}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Fila ainda não integrada':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'Aguardando integração da IA.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
@@ -277,7 +280,7 @@ function renderChat() {
  }
  const person=selected;
  panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&["waiting","ai"].includes(person.cycleStatus)?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" disabled>Transferir</button><button class="btn" disabled>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
- <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.mine?'Sob sua responsabilidade':person.cycleStatus==='human'?'Em atendimento':person.cycleStatus==='ai'?'Atendimento IA':'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
+ <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.cycleStatus==='human'?'Responsável: '+escapeHtml(ownerLabel(person)):person.cycleStatus==='ai'?'Atendimento IA':'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
  <form class="composer" id="composer"><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose"><span>Envio de mensagens ainda não habilitado.</span><div class="compose-line"><button class="btn icon" disabled aria-label="Anexos">+</button><input disabled placeholder="Digite uma mensagem..."><button class="btn primary" disabled>${icon('send')}</button></div></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
@@ -340,7 +343,7 @@ async function refresh() {
   else if(selected?.jid)messages=recentByChat[selected.jid]||[];
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
   if(selected?.cycleId&&(!contact||contact.cycleId!==selected.cycleId)){selected=null;messages=[];renderChat();}
-  else if(contact&&(contact.mine!==selected.mine||contact.cycleStatus!==selected.cycleStatus)){selected=contact;renderChat();}
+  else if(contact&&(contact.mine!==selected.mine||contact.cycleStatus!==selected.cycleStatus||contact.ownerName!==selected.ownerName)){selected=contact;renderChat();}
   else if(contact&&(contact.name!==selected.name||contact.phone!==selected.phone)){
    Object.assign(selected,{name:contact.name,phone:contact.phone});
    if($('chat-identity'))renderIdentity();
