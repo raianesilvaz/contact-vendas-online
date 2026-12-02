@@ -276,13 +276,25 @@ function renderChat() {
   return;
  }
  const person=selected;
- panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" disabled title="Disponível após integração dos ciclos">Assumir</button><button class="btn" disabled>Transferir</button><button class="btn" disabled>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
+ panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&["waiting","ai"].includes(person.cycleStatus)?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" disabled>Transferir</button><button class="btn" disabled>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
  <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.mine?'Sob sua responsabilidade':person.cycleStatus==='human'?'Em atendimento':person.cycleStatus==='ai'?'Atendimento IA':'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
  <form class="composer" id="composer"><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose"><span>Envio de mensagens ainda não habilitado.</span><div class="compose-line"><button class="btn icon" disabled aria-label="Anexos">+</button><input disabled placeholder="Digite uma mensagem..."><button class="btn primary" disabled>${icon('send')}</button></div></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
  <dl class="details-channel"><dt>Canal</dt><dd>WhatsApp</dd></dl><div class="contact-fields"><label>Etiquetas<button class="btn" disabled>+ Etiqueta</button></label><label>Cidade<input disabled placeholder="Não informada"></label><label>Observações<textarea disabled rows="4" placeholder="Disponível em próxima etapa"></textarea></label><button class="btn primary" disabled>Salvar contato</button><button class="btn" disabled>Histórico de atendimentos</button><p class="pilot-hint">Campos e ações em preparação. Nenhum dado será alterado nesta prévia.</p></div>`;
  renderIdentity();
+ $('claim').onclick=async()=>{
+  const button=$('claim');button.disabled=true;
+  try{
+   await request('claim',{cycleId:person.cycleId});
+   chatEpoch++;
+   const updated={...person,mine:true,cycleStatus:'human'};
+   threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
+   activeQueue='mine';selected=updated;messages=recentByChat[updated.jid]||[];
+   renderList();renderChat();notify('Atendimento assumido com sucesso.');
+  }catch(error){notify(error.message);button.disabled=false;}
+  finally{refresh();}
+ };
  $('back-to-list').onclick=()=>{
   $('board').classList.remove('active-thread');
   detailsOpen=false;
@@ -327,7 +339,9 @@ async function refresh() {
   if(!connected()&&wasConnected)clearChat();
   else if(selected?.jid)messages=recentByChat[selected.jid]||[];
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
-  if(contact&&(contact.name!==selected.name||contact.phone!==selected.phone)){
+  if(selected?.cycleId&&(!contact||contact.cycleId!==selected.cycleId)){selected=null;messages=[];renderChat();}
+  else if(contact&&(contact.mine!==selected.mine||contact.cycleStatus!==selected.cycleStatus)){selected=contact;renderChat();}
+  else if(contact&&(contact.name!==selected.name||contact.phone!==selected.phone)){
    Object.assign(selected,{name:contact.name,phone:contact.phone});
    if($('chat-identity'))renderIdentity();
   }
