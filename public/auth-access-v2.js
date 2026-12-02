@@ -106,6 +106,7 @@ function organizeContactSidebar(role,currentPath){
  const admin=role==='admin',finance=role==='financeiro',partner=role==='parceiro';
  document.querySelectorAll('.sidebar nav').forEach(nav=>{
   if(nav.dataset.organized==='1')return;
+  if(admin&&!nav.querySelector('a[href="numeros.html"]')){const link=document.createElement('a');link.href='numeros.html';link.className='nav-item'+(['numeros','numeros.html'].includes(currentPath)?' active':'');link.setAttribute('data-admin-only','');link.innerHTML='<span aria-hidden="true">▣</span><span>Números</span>';nav.append(link);}
   const original=[...nav.children],links=[...nav.querySelectorAll('a[href]')],used=new Set();
   const byHref=href=>links.find(a=>a.getAttribute('href')===href&&!used.has(a));
   const groups=[];
@@ -118,7 +119,7 @@ function organizeContactSidebar(role,currentPath){
   section('PRINCIPAL',[home,...(newSale?[newSale]:[]),mySales]);
   section('DESEMPENHO',[...panel,...ranking,take('comissao.html')]);
   section('OPERAÇÃO',[take('cobertura.html'),take('contatos.html'),take('tarefas.html'),take('chips.html'),take('instalacoes.html'),take('bko.html'),take('financeiro.html')]);
-  section('ADMINISTRAÇÃO',[take('geral.html'),take('usuarios.html'),take('configuracoes.html'),take('saude.html')]);
+  section('ADMINISTRAÇÃO',[take('geral.html'),take('usuarios.html'),take('configuracoes.html'),take('numeros.html'),take('saude.html')]);
   // Keep any legacy links visible rather than silently removing a feature.
   const leftovers=original.filter(el=>el.matches('a[href]')&&!used.has(el)&&!el.hidden&&!(el.hasAttribute('data-admin-only')&&!admin));
   if(leftovers.length)section('OUTROS',leftovers);
