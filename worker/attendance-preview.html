@@ -109,7 +109,7 @@
 @media(max-width:1100px) and (min-width:891px){.board.with-details{grid-template-columns:230px minmax(0,1fr) 210px}.chat-actions .btn{font-size:11px;padding:5px 6px}.chat-top{gap:6px;padding:8px}}
 @media(max-width:890px){.board,.board.with-details{grid-template-columns:minmax(210px,.8fr) minmax(0,1.5fr)}.chat-actions .btn{font-size:10px;padding:4px}.messages{padding:12px}}
 @media(max-width:610px){.board,.board.with-details{display:block}.chat-top{height:auto;min-height:60px}.chat-actions{width:100%}}
-</style>
+.sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}</style>
 </head>
 <body>
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -144,7 +144,7 @@ const $ = id => document.getElementById(id);
 const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const states = {disconnected:'Conectar meu WhatsApp',connecting:'Conectando…',qr_ready:'Escanear QR Code',connected:'Meu WhatsApp conectado',disconnecting:'Desconectando…',error:'Conectar meu WhatsApp'};
-let connection={status:'disconnected'}, threads=[], selected=null, messages=[], refreshRunning=false, sending=false, changingConnection=false;
+let connection={status:'loading'}, threads=[], selected=null, messages=[], refreshRunning=false, sending=false, changingConnection=false;
 let nextRequest=0, chatEpoch=0, toastTimer, confirmingDisconnect=false;
 const pending = new Map();
 const drafts = new Map();
@@ -166,6 +166,9 @@ window.addEventListener('message',event=>{
  if(error)call.reject(Error(error));else call.resolve(value);
 });
 const connected = () => connection.status==='connected';
+const loading = () => connection.status==='loading';
+const loadError = () => connection.status==='error';
+const loadingMarkup = () => '<div class="empty sync-state" role="status"><span class="sync-spinner" aria-hidden="true"></span><strong>Carregando conversas…</strong>Sincronizando com o WhatsApp.</div>';
 const keyFor = person => person?.jid || person?.phone || '';
 const phoneFor = person => person?.phone || (person?.jid?.endsWith('@s.whatsapp.net') ? '+'+person.jid.split('@')[0] : '');
 function displayPhone(person) {
@@ -219,6 +222,8 @@ function renderList() {
  $('all-count').textContent=String(threads.length);
  $('queue-note').textContent=activeQueue==='waiting'?'Fila de espera ainda não integrada.':activeQueue==='ai'?'Fila reservada para atendimento automático. IA ainda não ativada.':activeQueue==='all'?'Histórico recente dos números conectados (teste).':'Nenhum atendimento assumido nesta prévia.';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
+ if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
+ if(loadError()){$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
@@ -260,6 +265,7 @@ function renderIdentity() {
 }
 function renderChat() {
  const panel=$('conversation'),details=$('details');
+ if(loading()||loadError()){panel.innerHTML=loading()?loadingMarkup():'<div class="empty" role="status"><strong>Falha na sincronização</strong>Aguardando nova tentativa automática.</div>';details.replaceChildren();renderDetailsVisibility();return;}
  if(!selected||!connected()){
   panel.innerHTML=`<div class="empty"><strong>${connected()?'Selecione uma conversa':'Aguardando Evolution'}</strong>${connected()?'Escolha uma conversa para consultar as mensagens.':'Confira a conexão em Configurações → Números.'}</div>`;
   details.replaceChildren();
@@ -310,7 +316,7 @@ function renderChat() {
 async function refresh() {
  if(refreshRunning||changingConnection)return;
  refreshRunning=true;
- const requested=selected?.jid,wasConnected=connected(),epoch=chatEpoch;
+ const requested=selected?.jid,wasConnected=connected(),previousStatus=connection.status,epoch=chatEpoch;
  try{
   const data=await request('status',{jid:requested});
   if(changingConnection||epoch!==chatEpoch)return;
@@ -323,8 +329,8 @@ async function refresh() {
    if($('chat-identity'))renderIdentity();
   }
   renderConnection();renderList();
-  if(wasConnected!==connected())renderChat();else renderMessages();
- }catch(error){if(epoch===chatEpoch){connection.error=error.message;renderConnection();$('queue-note').textContent='Falha na consulta: '+error.message;notify(error.message);}}
+  if(previousStatus!==connection.status||wasConnected!==connected())renderChat();else renderMessages();
+ }catch(error){if(epoch===chatEpoch){if(!connected()){connection={status:'error',error:error.message};renderList();renderChat();}else connection.error=error.message;renderConnection();$('queue-note').textContent='Falha na consulta: '+error.message;notify(error.message);}}
  finally{refreshRunning=false;}
 }
 function openConnection(){confirmingDisconnect=false;renderConnection();$('connection-dialog').showModal();}
