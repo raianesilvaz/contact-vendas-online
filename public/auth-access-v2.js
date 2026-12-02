@@ -119,7 +119,6 @@ function organizeContactSidebar(role,currentPath){
   section('PRINCIPAL',[home,...(newSale?[newSale]:[]),mySales]);
   section('DESEMPENHO',[...panel,...ranking,take('comissao.html')]);
   section('OPERAÇÃO',[take('cobertura.html'),take('contatos.html'),take('tarefas.html'),take('chips.html'),take('instalacoes.html'),take('bko.html'),take('financeiro.html')]);
-  section('ADMINISTRAÇÃO',[take('geral.html'),take('usuarios.html'),take('configuracoes.html'),take('numeros.html'),take('saude.html')]);
   if(admin){
    const automationItems=[['bot','Agente de IA'],['coins','Créditos de IA'],['book','Conhecimento e ferramentas'],['flow','Gatilhos e fluxos'],['bolt','Respostas e etiquetas']];
    const symbols={bot:'♙',coins:'◉',book:'▤',flow:'⌘',bolt:'ϟ'};
@@ -133,6 +132,7 @@ function organizeContactSidebar(role,currentPath){
    });
    section('AUTOMAÇÃO',entries);
   }
+  section('ADMINISTRAÇÃO',[take('geral.html'),take('usuarios.html'),take('configuracoes.html'),take('numeros.html'),take('saude.html')]);
   // Keep any legacy links visible rather than silently removing a feature.
   const leftovers=original.filter(el=>el.matches('a[href]')&&!used.has(el)&&!el.hidden&&!(el.hasAttribute('data-admin-only')&&!admin));
   if(leftovers.length)section('OUTROS',leftovers);
