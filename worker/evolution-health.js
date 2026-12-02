@@ -39,19 +39,20 @@ export async function evolutionHealth(request, env) {
       if(!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,59}$/.test(name))return reply(400,{error:'Use um nome de até 60 caracteres, sem acentos.'});
       if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
+      else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
       else return reply(400,{error:'Ação inválida.'});
     }
     const upstream = await fetch('https://contact-evolution.onrender.com'+endpoint,{
       method,body,headers:{apikey:env.EVOLUTION_API_KEY,Accept:'application/json','Content-Type':'application/json'},redirect:'manual',signal:controller.signal
     });
-    if (!upstream.ok) return reply(502,{error:'Evolution indisponível ou autenticação recusada.'});
+    if (!upstream.ok) return reply(502,{error:'Evolution retornou HTTP '+upstream.status+'.'});
     const data = await upstream.json();
     if(request.method==='POST'){
       const qr=data?.qrcode?.base64||data?.base64;
       return reply(200,{ok:true,qr:typeof qr==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(qr)&&qr.length<500000?qr:null});
     }
     if (!Array.isArray(data)) return reply(502,{error:'Resposta inesperada da Evolution.'});
-    return reply(200,{ok:true,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown')})).filter(x=>x.name)});
+    return reply(200,{ok:true,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown'),phone:String(x.ownerJid||x.instance?.owner||'').split('@')[0].replace(/[^0-9]/g,'').slice(0,15),profileName:String(x.profileName||'').slice(0,100)})).filter(x=>x.name)});
   } catch (error) {
     console.error('Evolution health failure', stage, error?.name, /invalid header/i.test(String(error?.message)) ? 'invalid_header' : /network|fetch|connect/i.test(String(error?.message)) ? 'network' : 'other');
     return reply(503,{error:stage === 'Evolution' ? 'Falha ao consultar a Evolution. '+(error?.name === 'AbortError' ? 'Tempo de espera excedido.' : 'Falha de comunicação.') : 'Falha ao verificar '+stage+' ('+(/invalid header/i.test(String(error?.message)) ? 'cabeçalho inválido' : /network|fetch|connect/i.test(String(error?.message)) ? 'rede' : error?.name === 'TypeError' ? 'TypeError' : 'erro interno')+').'});
