@@ -64,8 +64,8 @@
             const key=n.name+'|'+m.jid;
             (recentByChat[key] ||= []).push(m);
             const prev=grouped.get(key);
-            if(!prev||m.at>prev.at)grouped.set(key,{...m,jid:key,phone:m.jid.endsWith('@s.whatsapp.net')?'+'+m.jid.split('@')[0]:'',name:m.name||prev?.name||''});
-            else if(!prev.name&&m.name)prev.name=m.name;
+            if(!prev||m.at>prev.at)grouped.set(key,{...m,jid:key,phone:m.phone||prev?.phone||(m.jid.endsWith('@s.whatsapp.net')?'+'+m.jid.split('@')[0]:''),name:m.name||prev?.name||''});
+            else {if(!prev.name&&m.name)prev.name=m.name;if(!prev.phone&&m.phone)prev.phone=m.phone;}
           }
           conversations.push(...grouped.values());
           if(typeof payload?.jid==='string'&&payload.jid.startsWith(n.name+'|')){
