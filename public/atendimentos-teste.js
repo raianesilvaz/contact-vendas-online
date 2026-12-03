@@ -13,7 +13,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST'};
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -47,11 +47,11 @@
         const accessToken = data.session?.access_token;
         if (!accessToken) return showLogin();
         if (signedOut) return;
-        if(action==='claim'){
+        if(action==='claim'||action==='returnAi'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          const {data:claimed,error}=await window.supabaseClient.rpc('contact_attendance_claim',{p_id:payload.cycleId});
-          if(error)throw Error('Não foi possível assumir o atendimento.');
-          if(!claimed)throw Error('Atendimento já atribuído ou encerrado.');
+          const {data:claimed,error}=await window.supabaseClient.rpc(action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim',{p_id:payload.cycleId});
+          if(error)throw Error('Não foi possível alterar o atendimento.');
+          if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
           return;
         }
