@@ -299,7 +299,7 @@ function renderChat() {
   finally{refresh();}
  };
  $('finish').onclick=async()=>{
-  if(!person.mine||person.cycleStatus!=='human'||!confirm('Finalizar este atendimento? A conversa sairá das filas ativas.'))return;
+  if(!person.mine||person.cycleStatus!=='human')return;
   const button=$('finish');button.disabled=true;$('return-ai').disabled=true;
   try{
    await request('finish',{cycleId:person.cycleId});
