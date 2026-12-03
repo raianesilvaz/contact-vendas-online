@@ -98,6 +98,7 @@ test('transfer function returns customer message and internal summary',async()=>
 test('server credentials are trimmed before making authenticated requests',async()=>{
  const f=fixture();
  const fetch=async(url,options)=>{
+  assert.equal(options.redirect,'manual');
   for(const value of Object.values(options.headers))assert.equal(value,value.trim());
   return f.fetch(url,options);
  };
