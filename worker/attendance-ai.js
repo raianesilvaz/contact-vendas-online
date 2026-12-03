@@ -64,7 +64,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
     }}}
   };
   const effort = /\((none|low|medium|high)\)/.exec(config.reasoningEffort || '')?.[1];
-  if (effort) request.reasoning = {effort};
+  if (effort && /^(gpt-5(?:[.-]|$)|gpt-6(?:[.-]|$)|o[134](?:-|$))/i.test(request.model)) request.reasoning = {effort};
   for (let turn = 0; turn < 5; turn++) {
     const response = await timedFetch(fetchApi, 'https://api.openai.com/v1/responses', {
       method: 'POST', headers: {Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`, 'Content-Type': 'application/json'},
