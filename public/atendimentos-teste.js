@@ -96,6 +96,14 @@
           const latest=recent[recent.length-1];
           return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,cycleId:c.cycle_id,cycleStatus:c.status,mine:c.mine===true,ownerName:c.owner_name||''};
         });
+        if(payload?.jid){
+          const cycle=active.find(c=>c.jid===payload.jid);
+          if(cycle){
+            const {data:notes,error:notesError}=await window.supabaseClient.rpc('contact_attendance_ai_notes',{p_id:cycle.cycleId});
+            if(notesError)throw Error('Não foi possível carregar as notas internas.');
+            recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal'}))].sort((a,b)=>a.at-b.at);
+          }
+        }
         if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
       } catch (error) {
         reply({error:error.message||'Não foi possível consultar a Evolution.'});
