@@ -128,10 +128,14 @@
           if(!signedOut)reply({value:sent});
           return;
         }
-        const health=await call();
+        // Stored history must remain readable regardless of WhatsApp connection state.
+        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
+        if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
+        const health=await call().catch(()=>({numbers:[]}));
         const numbers=(health.numbers||[]).filter(n=>n.state==='open');
+        const historyNumbers=[...new Set(queue.map(c=>c.instance_name).filter(Boolean))].map(name=>({name}));
         const conversations=[],messages=[],recentByChat=Object.create(null);
-        for(const n of numbers){
+        for(const n of historyNumbers){
           const history=await call({action:'history',name:n.name});
           const grouped=new Map();
           for(const m of history.messages||[]){
@@ -151,8 +155,6 @@
           }
         }
         for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
-        if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
         const {data:labelRows,error:labelError}=await window.supabaseClient.rpc('contact_attendance_label_snapshot');
         if(labelError)throw Error('Não foi possível carregar as etiquetas.');
         const labelMap=new Map((labelRows||[]).map(r=>[r.cycle_id,r.labels]));
@@ -163,7 +165,7 @@
           recentByChat[jid]=recent;
           const previous=conversations.find(m=>m.jid===jid);
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
