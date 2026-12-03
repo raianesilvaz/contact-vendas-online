@@ -110,6 +110,7 @@
 @media(max-width:890px){.board,.board.with-details{grid-template-columns:minmax(210px,.8fr) minmax(0,1.5fr)}.chat-actions .btn{font-size:10px;padding:4px}.messages{padding:12px}}
 @media(max-width:610px){.board,.board.with-details{display:block}.chat-top{height:auto;min-height:60px}.chat-actions{width:100%}}
 .sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}.owner-tag.human{background:#e1edff;color:#23549a;border-color:#b5cef2}.owner-tag.waiting{background:#fff2d2;color:#805500;border-color:#e8d39c}.owner-tag.ai{background:#eee5fc;color:#65419a;border-color:#d4c2ef}.owner-tag{white-space:normal;overflow-wrap:anywhere}
+.bubble.internal-note{background:#fff8e8;border:1px solid #efdfb3;align-self:center;max-width:92%;color:#59471f}.internal-note strong{font-size:12px}.internal-note p{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -234,7 +235,7 @@ function renderList() {
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span></span><span class="thread-time">${time(person.at)}</span></button>`
- ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Fila ainda não integrada':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'Aguardando integração da IA.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
+ ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Fila ainda não integrada':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
  const log=$('messages');if(!log)return;
@@ -243,6 +244,7 @@ function renderMessages() {
  const markup=messages.map(message=>{
   const label=message.at?day(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
+  if(message.direction==='internal')return `${header}<div class="bubble internal-note"><strong>Resumo interno · IA</strong><p>${escapeHtml(message.body)}</p><small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}"><p>${escapeHtml(message.body)}</p><small>${time(message.at)}${message.direction==='out'?icon('check'):''}</small></div>`;
  }).join('')||'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>';
  if(log.innerHTML!==markup){log.innerHTML=markup;if(nearBottom)log.scrollTop=log.scrollHeight;}

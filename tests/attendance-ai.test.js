@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { attendanceAi, generateAttendanceReply } from '../worker/attendance-ai.js';
+
+const env = {SUPABASE_URL:'https://loemekgsmzijuccekfei.supabase.co',SUPABASE_PUBLISHABLE_KEY:'publishable-test',
+ OPENAI_API_KEY:'openai-test',EVOLUTION_API_KEY:'evolution-test'};
+const token='a'.repeat(64);
+const job={ok:true,instance:'test number',jid:'5511999999999@s.whatsapp.net',
+ agent:{name:'Vendas',model:'configured-model',category:'Vendas',prompt:'Peça o CEP.',tools:[],tokens:'600'},
+ messages:[{direction:'in',body:'Oi'}]};
+const answer={action:'reply',message:'Oi! Qual é seu CEP?',summary:''};
+const modelResponse=value=>Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(value)}]}]});
+const request=()=>new Request('https://contact.test/api/agents/attendance/reply',{method:'POST',body:JSON.stringify({token})});
+function fixture({start=job,prepare={ok:true},model=answer,sendFailure=false,receiptFailure=false}={}){
+ const calls=[];
+ const fetch=async(url,options)=>{
+  const body=options?.body?JSON.parse(options.body):null;
+  calls.push({url,body});
+  if(url.includes('/rpc/')){
+   if(body.p_operation==='start')return Response.json(start);
+   if(body.p_operation==='prepare')return Response.json(prepare);
+   if(body.p_operation==='sent'&&receiptFailure)throw Error('database timeout');
+   return Response.json({ok:true});
+  }
+  if(url.includes('openai.com'))return modelResponse(model);
+  if(url.includes('/message/sendText/')){
+   if(sendFailure)throw Error('network timeout');
+   return Response.json({key:{id:'WA-test-receipt',fromMe:true}});
+  }
+  throw Error('Unexpected URL');
+ };
+ return {fetch,calls};
+}
+test('received message generates one response and persists WhatsApp acceptance',async()=>{
+ const f=fixture();assert.equal((await attendanceAi(request(),env,f.fetch)).status,200);
+ const ai=f.calls.find(c=>c.url.includes('openai.com'));
+ assert.equal(ai.body.model,'configured-model');assert.equal(ai.body.store,false);
+ assert.deepEqual(ai.body.input,[{role:'user',content:'Oi'}]);
+ const sent=f.calls.filter(c=>c.url.includes('/message/sendText/'));
+ assert.equal(sent.length,1);assert.equal(sent[0].body.number,job.jid);assert.equal(sent[0].body.text,answer.message);
+ assert.ok(sent[0].url.endsWith('/test%20number'));
+ assert.deepEqual(f.calls.at(-1).body.p_data,{messageId:'WA-test-receipt'});
+});
+test('replayed or invalid job cannot call OpenAI or send',async()=>{
+ const f=fixture({start:{ok:false}});await attendanceAi(request(),env,f.fetch);assert.equal(f.calls.length,1);
+ const bad=new Request('https://contact.test',{method:'POST',body:JSON.stringify({token:'invalid'})});
+ assert.equal((await attendanceAi(bad,env,f.fetch)).status,400);assert.equal(f.calls.length,1);
+});
+test('human takeover or new message during generation cancels the send',async()=>{
+ const f=fixture({prepare:{ok:false}});await attendanceAi(request(),env,f.fetch);
+ assert.equal(f.calls.some(c=>c.url.includes('/sendText/')),false);
+});
+test('transfer stores internal summary separately from customer message',async()=>{
+ const f=fixture({model:{action:'transfer',message:'Vou passar para a equipe.',summary:'Resumo privado do cliente'}});
+ await attendanceAi(request(),env,f.fetch);
+ assert.equal(f.calls.find(c=>c.body?.p_operation==='prepare').body.p_data.summary,'Resumo privado do cliente');
+ assert.equal(f.calls.find(c=>c.url.includes('/sendText/')).body.text,'Vou passar para a equipe.');
+});
+test('uncertain send is recorded without retrying the WhatsApp request',async()=>{
+ const f=fixture({sendFailure:true});assert.equal((await attendanceAi(request(),env,f.fetch)).status,503);
+ assert.equal(f.calls.filter(c=>c.url.includes('/sendText/')).length,1);
+ assert.equal(f.calls.at(-1).body.p_data.code,'send_uncertain');
+});
+test('lost database receipt preserves known WhatsApp ID for reconciliation',async()=>{
+ const f=fixture({receiptFailure:true});await attendanceAi(request(),env,f.fetch);
+ assert.deepEqual(f.calls.at(-1).body.p_data,{code:'receipt_pending',messageId:'WA-test-receipt'});
+});
+test('incomplete model output never sends partial response',async()=>{
+ const f=fixture();const fetch=async(url,opts)=>url.includes('openai.com')?Response.json({status:'incomplete',output:[]}):f.fetch(url,opts);
+ await attendanceAi(request(),env,fetch);assert.equal(f.calls.some(c=>c.url.includes('/sendText/')),false);
+ assert.equal(f.calls.at(-1).body.p_data.code,'generation_failed');
+});
+test('CPF tool uses backend validation and feeds actual result to model',async()=>{
+ let round=0;const inputs=[];
+ const fetch=async(url,options)=>{
+  const body=JSON.parse(options.body);inputs.push(body);
+  if(round++===0)return Response.json({status:'completed',output:[{type:'function_call',name:'validar_cpf',call_id:'cpf-1',arguments:JSON.stringify({cpf:'11111111111'})}]});
+  return modelResponse({action:'reply',message:'Confira o CPF, por favor.',summary:''});
+ };
+ await generateAttendanceReply({...job,agent:{...job.agent,tools:['Validar CPF']}},env,fetch);
+ const output=inputs[1].input.find(x=>x.type==='function_call_output');assert.equal(JSON.parse(output.output).valid,false);
+});
+test('CEP tool cannot turn address lookup into a coverage confirmation',async()=>{
+ let round=0;let toolResult;
+ const fetch=async(url,options)=>{
+  if(url.includes('viacep'))return Response.json({localidade:'Birigui',uf:'SP',logradouro:'Rua de teste',bairro:'Centro'});
+  if(round++===0)return Response.json({status:'completed',output:[{type:'function_call',name:'consultar_cep',call_id:'cep-1',arguments:JSON.stringify({cep:'16200-001'})}]});
+  toolResult=JSON.parse(JSON.parse(options.body).input.find(x=>x.type==='function_call_output').output);
+  return modelResponse(answer);
+ };
+ await generateAttendanceReply({...job,agent:{...job.agent,tools:['Consultar CEP']}},env,fetch);
+ assert.equal(toolResult.city,'Birigui');assert.equal(toolResult.confirmsCoverage,false);
+});
+test('transfer function returns customer message and internal summary',async()=>{
+ const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido',summary:'Dados recebidos.',message:'A equipe vai continuar.'})}]});
+ assert.deepEqual(await generateAttendanceReply(job,env,fetch),{action:'transfer',summary:'Dados recebidos.',message:'A equipe vai continuar.'});
+});
