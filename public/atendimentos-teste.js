@@ -70,7 +70,7 @@
           return value;
         };
         if(action==='send'){
-          const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message});
+          const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});
           if(!signedOut)reply({value:sent});
           return;
         }
