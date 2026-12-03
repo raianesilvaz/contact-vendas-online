@@ -87,7 +87,7 @@
           if(recording)throw Error('Já existe uma gravação.');
           const rec={cycleId:payload?.cycleId};recording=rec;
           try{
-            const {data:q,error}=await window.supabaseClient.rpc('contact_attendance_queue_v3');
+            const {data:q,error}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
             if(error||!q?.some(c=>c.cycle_id===rec.cycleId&&c.mine&&c.status==='human'))throw Error('Assuma o atendimento.');
             const stream=await navigator.mediaDevices.getUserMedia({audio:true});
             if(recording!==rec){stream.getTracks().forEach(t=>t.stop());throw Error('Gravação cancelada.');}
@@ -144,7 +144,7 @@
           }
         }
         for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v3');
+        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
         if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
         const active=queue.map(c=>{
           const jid=c.instance_name+'|'+c.jid;
@@ -153,7 +153,7 @@
           recentByChat[jid]=recent;
           const previous=conversations.find(m=>m.jid===jid);
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
