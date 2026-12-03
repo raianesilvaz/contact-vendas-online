@@ -61,7 +61,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
     if (!upstream.ok) return reply(502,{error:'Evolution retornou HTTP '+upstream.status+'.'});
     const data = await upstream.json();
     if(readRestore){
-      if(!['idle','requesting','waiting','received','no_data','failed'].includes(data?.status))return reply(502,{error:'Servidor sem suporte à restauração do WhatsApp.'});
+      if(!['idle','requesting','waiting','received','no_new','no_data','failed'].includes(data?.status))return reply(502,{error:'Servidor sem suporte à restauração do WhatsApp.'});
       const recovered=await fetchApi(base+'/rest/v1/rpc/contact_restore_number_messages',{method:'POST',redirect:'manual',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_name:decodeURIComponent(endpoint.split('/').pop())})});
       if(!recovered.ok)return reply(502,{error:'Não foi possível integrar o histórico recebido ao atendimento.'});
       return reply(200,{ok:true,history:data,recovery:await recovered.json()});
