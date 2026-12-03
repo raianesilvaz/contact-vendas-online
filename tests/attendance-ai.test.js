@@ -94,7 +94,8 @@ test('CEP tool cannot turn address lookup into a coverage confirmation',async()=
 });
 test('transfer function returns customer message and internal summary',async()=>{
  const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido_para_analise_de_credito',summary:'Dados recebidos.',message:'Cliente enviou todos os dados para análise de crédito.',details:{name:'Cliente de teste',cpf:'52998224725',birth:'01/01/1990',mother:'Nome de teste',email:'teste@example.com',phone:'11999999999',phone2:'11888888888',cep:'01001000',city:'Cidade de teste',address:'',number:'1',district:'',state:'',plan:'Plano de teste',due:'10',autoDebit:'Não'}})}]});
- const result=await generateAttendanceReply(job,env,fetch);assert.equal(result.action,'transfer');assert.equal(result.summary,'Dados recebidos.');assert.ok(result.message.includes('Vou encaminhar seu pedido'));assert.ok(!result.message.includes('Cliente enviou'));
+ const groundedJob={...job,messages:[{direction:'in',body:'Cliente de teste\n529.982.247-25\n01/01/1990\nNome de teste\nteste@example.com\n(11) 88888-8888'}]};
+ const result=await generateAttendanceReply(groundedJob,env,fetch);assert.equal(result.action,'transfer');assert.ok(result.summary.includes('Nome completo: Cliente de teste'));assert.ok(result.message.includes('Vou encaminhar seu pedido'));assert.ok(!result.message.includes('Cliente enviou'));
 });
 test('server credentials are trimmed before making authenticated requests',async()=>{
  const f=fixture();
@@ -152,4 +153,51 @@ test('records provider usage without sending customer content to the ledger',asy
  assert.equal((await attendanceAi(request(),env,fetch)).status,200);
  assert.equal(measured.p_token,token);assert.equal(measured.p_usage.cost_usd,0.000132);
  assert.equal(JSON.stringify(measured).includes('CEP'),false);
+});
+
+const orderDetails={name:'Miguel Oliveira',cpf:'52998224725',birth:'15/08/1985',mother:'Ana Oliveira',email:'miguel@example.com',phone:'',phone2:'11987654321',cep:'16201193',city:'Birigui',address:'',number:'125',district:'',state:'SP',plan:'600 MEGAS',due:'05',autoDebit:'Não'};
+const creditPrompt='ETAPA 5\n"✨Para fazer a sua análise de crédito vou precisar desses dados:✨\n\nNOME COMPLETO:\nData de nascimento:\nCPF:\nNome da mãe:\nEmail:\nSegundo número de contato:"';
+const commercialMessages=[{direction:'in',body:'16201193\n125'},{direction:'out',body:'Qual vencimento?'},{direction:'in',body:'5'},{direction:'out',body:'Quer débito automático?'},{direction:'in',body:'n'}];
+function orderModel(details=orderDetails){return {action:'complete',reason:'pedido_para_analise_de_credito',message:'Recebi seus dados!',summary:'Dados inventados e aprovação garantida',details};}
+for(const mode of ['json','tool','wrong-reason'])test(`invented personal data cannot conclude the order through ${mode}`,async()=>{
+ const value=orderModel();
+ const fetch=async()=>mode==='json'?modelResponse(value):Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'handoff',arguments:JSON.stringify({...value,reason:mode==='wrong-reason'?'atendimento_humano':value.reason})}]});
+ const result=await generateAttendanceReply({...job,agent:{...job.agent,prompt:creditPrompt},messages:commercialMessages},env,fetch);
+ assert.equal(result.action,'reply');assert.equal(result.summary,'');assert.ok(!result.details);
+ assert.equal(result.message,'✨Para fazer a sua análise de crédito vou precisar desses dados:✨\n\nNOME COMPLETO:\nData de nascimento:\nCPF:\nNome da mãe:\nEmail:\nSegundo número de contato:');
+ assert.ok(!result.message.includes('Miguel'));
+});
+test('assistant messages and examples cannot supply personal evidence',async()=>{
+ const result=await generateAttendanceReply({...job,agent:{...job.agent,prompt:creditPrompt+JSON.stringify(orderDetails)},messages:[...commercialMessages,{direction:'out',body:Object.values(orderDetails).join('\n')}]},env,async()=>modelResponse(orderModel()));
+ assert.equal(result.action,'reply');assert.ok(result.message.includes('CPF:'));assert.ok(result.message.includes('NOME COMPLETO:'));
+});
+test('already supplied personal fields are omitted from the missing-data form',async()=>{
+ const result=await generateAttendanceReply({...job,agent:{...job.agent,prompt:creditPrompt},messages:[...commercialMessages,{direction:'in',body:'Meu nome é MIGUEL OLIVEIRA.\nCPF 529.982.247-25'}]},env,async()=>modelResponse(orderModel()));
+ assert.equal(result.action,'reply');assert.ok(!result.message.includes('NOME COMPLETO:'));assert.ok(!result.message.includes('\nCPF:'));assert.ok(result.message.includes('Data de nascimento:'));
+});
+test('complete customer evidence allows handoff and rebuilds summary from checked fields',async()=>{
+ const result=await generateAttendanceReply({...job,messages:[...commercialMessages,{direction:'in',body:'Miguel Oliveira\n15/08/1985\n529.982.247-25\nAna Oliveira\nmiguel@example.com\n+55 (11) 98765-4321'}]},env,async()=>modelResponse(orderModel()));
+ assert.equal(result.action,'transfer');assert.equal(result.details.phone2,'11987654321');assert.ok(result.summary.includes('Nome completo: Miguel Oliveira'));assert.ok(!result.summary.includes('aprovação garantida'));
+});
+test('guard prevents model-generated order data from reaching persistence or WhatsApp handoff',async()=>{
+ const f=fixture({start:{...job,messages:commercialMessages},model:orderModel()});
+ assert.equal((await attendanceAi(request(),env,f.fetch)).status,200);
+ const prepared=f.calls.find(c=>c.body?.p_operation==='prepare').body.p_data;
+ assert.equal(prepared.action,'reply');assert.equal(prepared.summary,'');
+ assert.ok(!JSON.stringify(prepared).includes('Miguel'));
+ assert.ok(f.calls.find(c=>c.url.includes('/sendText/')).body.text.includes('CPF:'));
+});
+
+test('personal identifiers cannot be assembled from fragments or taken from larger numbers',async()=>{
+ const {customerDetailsWithEvidence}=await import('../worker/customer-evidence.js');
+ for(const messages of [
+  [{direction:'in',body:'529982'},{direction:'in',body:'24725'}],
+  [{direction:'in',body:'1234567890123452998224725'}],
+  [{direction:'out',body:'529.982.247-25'}]
+ ])assert.equal(customerDetailsWithEvidence({cpf:'52998224725'},messages).cpf,'');
+});
+test('names and email must match whole values and preserve formatting variations',async()=>{
+ const {customerDetailsWithEvidence}=await import('../worker/customer-evidence.js');
+ const safe=customerDetailsWithEvidence({name:'José Silva',mother:'Ana',email:'teste@example.com'},[{direction:'in',body:'JOSE SILVA\nMariana\nmeuteste@example.com'}]);
+ assert.equal(safe.name,'José Silva');assert.equal(safe.mother,'');assert.equal(safe.email,'');
 });

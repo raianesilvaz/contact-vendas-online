@@ -1,5 +1,6 @@
 import { usageRecord } from './ai-usage.js';
 import { validCpf } from './agent-tools.js';
+import { customerDetailsWithEvidence, orderSummary } from './customer-evidence.js';
 
 const json = (body, status = 200) => Response.json(body, {
   status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
@@ -24,8 +25,9 @@ function orderMissing(d) {
  if(!validCpf(String(d?.cpf||''))) missing.push('CPF válido');
  return missing;
 }
-function finalizeOrder(result,config,now) {
- if(result.reason!=='pedido_para_analise_de_credito' && result.action!=='complete') return result;
+function finalizeOrder(result,config,now,messages) {
+ if(result.reason!=='pedido_para_analise_de_credito' && result.action!=='complete' && !detailKeys.some(key=>typeof result.details?.[key]==='string'&&result.details[key].trim())) return result;
+ result={...result,details:customerDetailsWithEvidence(result.details,messages)};
  const missing=orderMissing(result.details);
  if(missing.length) {
  const fields=[['nome completo','NOME COMPLETO:'],['data de nascimento','Data de nascimento:'],['CPF válido','CPF:'],['nome da mãe','Nome da mãe:'],['e-mail','Email:'],['segundo telefone','Segundo número de contato:']];
@@ -41,7 +43,7 @@ function finalizeOrder(result,config,now) {
  if(other.length)blocks.push('Para concluir seu pedido, preciso também destas informações:\n'+other.map(x=>x+':').join('\n'));
  return {action:'reply',message:blocks.join('\n\n'),summary:''};
  }
- return {...result,action:'transfer',reason:'pedido_para_analise_de_credito',message:handoffMessage(config,'pedido_para_analise_de_credito',now)};
+ return {...result,summary:orderSummary(result.details),action:'transfer',reason:'pedido_para_analise_de_credito',message:handoffMessage(config,'pedido_para_analise_de_credito',now)};
 }
 
 export function handoffMessage(config, reason = '', now = new Date()) {
@@ -82,6 +84,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       'Não afirme executar ferramentas indisponíveis. Não invente resultado de cobertura ou aprovação de crédito.',
       ...(!job.followup ? ['Quando o cliente responder após qualquer reengajamento, retome a etapa comercial pendente usando todo o histórico. Não transfira apenas porque houve silêncio ou porque a cobertura ainda não foi verificada. Se receber CEP, consulte a ferramenta disponível para identificar cidade e endereço; peça somente dados faltantes. Se a cobertura não puder ser confirmada, informe que a equipe verificará a disponibilidade na finalização e prossiga com a pergunta de necessidade e demais etapas comerciais, sem afirmar viabilidade. Preserve transferências legítimas solicitadas pelo cliente ou previstas para pedidos completos. Esta regra prevalece sobre instruções de confirmação automática de viabilidade.'] : []),
       'Ao concluir um pedido comercial, obrigatoriamente use action complete ou a ferramenta transfer_to_human com reason pedido_para_analise_de_credito e details completos. Para suporte ou solicitação humana use transfer com reason atendimento_humano. Nunca use transferência comum para concluir pedido. Em details use somente dados reais do histórico; campos desconhecidos ficam vazios.',
+      'Nome, nascimento, CPF, nome da mãe, e-mail e telefones só podem ser preenchidos com valores escritos pelo cliente em mensagens recebidas deste atendimento. Exemplos no prompt, nomes do perfil, respostas anteriores da IA e resumos não comprovam esses dados. Depois da resposta sobre débito automático, solicite a lista de análise de crédito se ela ainda estiver pendente. Nunca deduza nem invente dados para avançar uma etapa.',
       'O resumo interno nunca deve ser incluído na mensagem ao cliente. Use a ferramenta validar_cpf quando exigida.',
       `Tom de voz: ${config.tone || 'Amigável'}.`,
       config.prompt || '', config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : ''
@@ -112,7 +115,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       if (!['reply', 'transfer', 'complete'].includes(result.action) || typeof result.message !== 'string' ||
           !result.message.trim() || result.message.length > 8000 || typeof result.summary !== 'string' ||
           result.summary.length > 10000 || (result.action !== 'reply' && !result.summary.trim())) throw Error('invalid_model_reply');
-      if (!job.followup && result.action !== 'reply') result = finalizeOrder(result,config,now);
+      if (!job.followup && result.action !== 'reply') result = finalizeOrder(result,config,now,job.messages);
       if (result.action !== 'reply') result.message = handoffMessage(config, result.reason || '', now);
       if (config.sign && config.name) result.message = `*${String(config.name).slice(0,100)}*\n${result.message}`;
       return result;
@@ -124,7 +127,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       if (call.name === 'transfer_to_human') {
         if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > 8000 ||
             typeof args.summary !== 'string' || !args.summary.trim() || args.summary.length > 10000) throw Error('invalid_transfer');
-        const outcome=finalizeOrder({action:'transfer',message:handoffMessage(config,args.reason,now),summary:args.summary,reason:args.reason,details:args.details},config,now);
+        const outcome=finalizeOrder({action:'transfer',message:handoffMessage(config,args.reason,now),summary:args.summary,reason:args.reason,details:args.details},config,now,job.messages);
         if(config.sign && config.name) outcome.message='*'+String(config.name).slice(0,100)+'*\n'+outcome.message;
         return outcome;
       }
