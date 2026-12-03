@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attendanceAi, generateAttendanceReply } from '../worker/attendance-ai.js';
+import { attendanceAi, generateAttendanceReply, handoffMessage } from '../worker/attendance-ai.js';
 
 const env = {SUPABASE_URL:'https://loemekgsmzijuccekfei.supabase.co',SUPABASE_PUBLISHABLE_KEY:'publishable-test',
  OPENAI_API_KEY:'openai-test',EVOLUTION_API_KEY:'evolution-test'};
@@ -54,7 +54,8 @@ test('transfer stores internal summary separately from customer message',async()
  const f=fixture({model:{action:'transfer',message:'Vou passar para a equipe.',summary:'Resumo privado do cliente'}});
  await attendanceAi(request(),env,f.fetch);
  assert.equal(f.calls.find(c=>c.body?.p_operation==='prepare').body.p_data.summary,'Resumo privado do cliente');
- assert.equal(f.calls.find(c=>c.url.includes('/sendText/')).body.text,'Vou passar para a equipe.');
+ assert.ok(f.calls.find(c=>c.url.includes('/sendText/')).body.text.includes('Vou encaminhar seu atendimento'));
+ assert.ok(!f.calls.find(c=>c.url.includes('/sendText/')).body.text.includes('Resumo privado'));
 });
 test('uncertain send is recorded without retrying the WhatsApp request',async()=>{
  const f=fixture({sendFailure:true});assert.equal((await attendanceAi(request(),env,f.fetch)).status,503);
@@ -93,7 +94,7 @@ test('CEP tool cannot turn address lookup into a coverage confirmation',async()=
 });
 test('transfer function returns customer message and internal summary',async()=>{
  const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido',summary:'Dados recebidos.',message:'A equipe vai continuar.'})}]});
- assert.deepEqual(await generateAttendanceReply(job,env,fetch),{action:'transfer',summary:'Dados recebidos.',message:'A equipe vai continuar.'});
+ const result=await generateAttendanceReply(job,env,fetch);assert.equal(result.action,'transfer');assert.equal(result.summary,'Dados recebidos.');assert.ok(result.message.includes('Vou encaminhar seu atendimento'));
 });
 test('server credentials are trimmed before making authenticated requests',async()=>{
  const f=fixture();
@@ -104,4 +105,27 @@ test('server credentials are trimmed before making authenticated requests',async
  };
  const whitespace={...env,SUPABASE_PUBLISHABLE_KEY:' publishable-test\n',OPENAI_API_KEY:' openai-test\n',EVOLUTION_API_KEY:' evolution-test\n'};
  assert.equal((await attendanceAi(request(),whitespace,fetch)).status,200);
+});
+
+test('order handoff addresses customer and gives tomorrow opening after hours',()=>{
+ const message=handoffMessage({},'pedido_para_analise_de_credito',new Date('2026-12-03T01:30:00Z'));
+ assert.ok(message.includes('Vou encaminhar seu pedido'));
+ assert.ok(message.includes('amanhã às 9h'));
+ assert.ok(!message.includes('Cliente enviou'));
+});
+test('after midnight handoff correctly says today at nine in Brasilia',()=>{
+ const message=handoffMessage({},'pedido_para_analise_de_credito',new Date('2026-12-03T03:05:00Z'));
+ assert.ok(message.includes('hoje às 9h'));assert.ok(!message.includes('amanhã'));
+});
+test('human schedule stays independent from 24-hour AI operation',()=>{
+ const message=handoffMessage({start:'00:00',end:'00:00'},'',new Date('2026-12-03T01:00:00Z'));
+ assert.ok(message.includes('fora do expediente'));
+});
+test('during office hours and at opening handoff has no after-hours promise',()=>{
+ for(const instant of ['2026-12-03T12:00:00Z','2026-12-03T16:00:00Z'])assert.ok(!handoffMessage({},'',new Date(instant)).includes('fora do expediente'));
+ assert.ok(handoffMessage({},'',new Date('2026-12-03T20:00:00Z')).includes('amanhã às 9h'));
+});
+test('configured human hours and custom order message are respected',()=>{
+ const message=handoffMessage({humanStart:'08:30',humanEnd:'18:00',orderHandoffMessage:'Pedido recebido!'},'pedido_para_analise_de_credito',new Date('2026-12-03T10:00:00Z'));
+ assert.ok(message.startsWith('Pedido recebido!'));assert.ok(message.includes('hoje às 8h30'));
 });
