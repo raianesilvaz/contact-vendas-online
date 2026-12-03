@@ -16,7 +16,7 @@
  try{
  const {data,error}=await db.rpc('contact_ai_usage_report',{p_from:startDay(),p_agent:$('agent').value||null});if(error)throw error;
  const t=data.totals,rows=data.rows||[];
- $('cost').textContent=t.calls?money(t.cost_usd):'—';$('tokens').textContent=number(t.input_tokens+t.output_tokens);$('calls').textContent=number(t.calls);
+ $('cost').textContent=t.calls?(t.unpriced===t.calls?'Tarifa pendente':money(t.cost_usd)):'—';$('tokens').textContent=number(t.input_tokens+t.output_tokens);$('calls').textContent=number(t.calls);
  $('average').textContent=t.cycles&&t.unpriced===0?money(t.cost_usd/t.cycles):'—';$('cycles').textContent=number(t.cycles)+' atendimentos com consumo registrado';
  if(t.unpriced)$('credit-message').textContent=number(t.unpriced)+' chamadas sem tarifa identificada. O custo exibido é parcial.';
  if(!t.calls)$('cost').textContent='Sem consumo';
