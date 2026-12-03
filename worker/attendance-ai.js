@@ -42,7 +42,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
     'Valida os dígitos verificadores do CPF informado. Não consulta situação de crédito.', {cpf: string}, ['cpf']));
   if (config.tools?.includes('Consultar CEP')) tools.push(functionTool('consultar_cep',
     'Consulta endereço do CEP. O resultado não confirma cobertura de internet.', {cep: string}, ['cep']));
-  tools.push(functionTool('transfer_to_human', 'Encaminha o atendimento para a equipe e registra um resumo interno.',
+  if (!job.followup) tools.push(functionTool('transfer_to_human', 'Encaminha o atendimento para a equipe e registra um resumo interno.',
     {reason: string, summary: string, message: string}, ['reason', 'summary', 'message']));
   const request = {
     model: config.model || env.CONTACT_AI_MODEL || 'gpt-4.1-mini', store: false,
@@ -169,7 +169,7 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
         await rpc('suppress');
         return json({ok:true,suppressed:true});
       }
-      replyJob = {...job,agent:{...job.agent,tools:[],prompt:job.agent.prompt + '\n\nREENGAJAMENTO: O cliente ficou sem responder. Esta é a tentativa '+job.followupAttempt+'. Retome apenas o ponto que ficou pendente, em uma mensagem curta e simpática. Não repita toda a oferta, não peça novamente dados já recebidos e não afirme que a contratação foi aprovada ou concluída. Respeite pedidos de retorno e recusas. '+(job.agent.followPrompt || '')}};
+      replyJob = {...job,agent:{...job.agent,tools:[],prompt:'REENGAJAMENTO: O classificador já autorizou esta retomada. Esta é a tentativa '+job.followupAttempt+'. Gere uma mensagem curta e simpática em português brasileiro retomando a última pergunta pendente, inclusive quando o cliente enviou apenas uma saudação. Não exija interesse comercial explícito. Use action reply e summary vazio. Não invente ofertas, cobertura ou aprovação de crédito, não solicite novamente dados já fornecidos. Se o histórico mostrar recusa, pedido de não contato, contratação concluída ou retorno combinado, use action complete com resumo factual. Preferências de estilo do agente, subordinadas às regras acima: '+(job.agent.followPrompt || '')}};
     }
     const result = await generateAttendanceReply(replyJob, env, fetchApi, new Date(), recordUsage);
     if (job.followup && result.action !== 'reply') {
