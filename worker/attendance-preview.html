@@ -168,9 +168,10 @@ window.addEventListener('message',event=>{
  clearTimeout(call.timer);pending.delete(id);
  if(error)call.reject(Error(error));else call.resolve(value);
 });
-const connected = () => connection.status==='connected';
+let syncFailed=false, hasSnapshot=false;
+const connected = () => connection.status==='connected'&&!syncFailed;
 const loading = () => connection.status==='loading';
-const loadError = () => connection.status==='error';
+const loadError = () => connection.status==='error'&&!hasSnapshot;
 const loadingMarkup = () => '<div class="empty sync-state" role="status"><span class="sync-spinner" aria-hidden="true"></span><strong>Carregando conversas…</strong>Sincronizando com o WhatsApp.</div>';
 const keyFor = person => person?.jid || person?.phone || '';
 const phoneFor = person => person?.phone || (person?.jid?.endsWith('@s.whatsapp.net') ? '+'+person.jid.split('@')[0] : '');
@@ -190,7 +191,7 @@ function notify(message) {
 }
 function renderConnection() {
  $('connection-dot').classList.toggle('ready',connected());
- $('connection-label').textContent=states[connection.status] || states.disconnected;
+ $('connection-label').textContent=syncFailed?'Reconectando…':states[connection.status] || states.disconnected;
  $('new-conversation').disabled=!connected();
  const button=$('toggle-connection');
  $('account-info').textContent=connected()?`WhatsApp conectado${connection.phone?' · +'+connection.phone:''}`:states[connection.status]||states.disconnected;
@@ -230,6 +231,7 @@ function renderList() {
  $('all-count').textContent=String(threads.length);
  $('queue-note').textContent=activeQueue==='waiting'?'Fila de espera ainda não integrada.':activeQueue==='ai'?'Atendimentos da IA e conversas aguardando um atendente assumir.':activeQueue==='all'?'Todos os atendimentos ativos.':'Atendimentos sob sua responsabilidade.';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
+ if(syncFailed&&hasSnapshot)$('queue-note').textContent='Conexão instável. Conversas preservadas; tentando reconectar automaticamente.';
  if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
  if(loadError()){$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
@@ -380,6 +382,8 @@ async function refresh() {
  try{
   const data=await request('status',{jid:requested});
   if(changingConnection||epoch!==chatEpoch)return;
+  if(data.status!=='connected'&&hasSnapshot)throw Error('WhatsApp temporariamente indisponível.');
+  syncFailed=false;hasSnapshot=data.status==='connected';
   connection=data;threads=data.conversations||[];recentByChat=data.recentByChat||{};
   if(!connected()&&wasConnected)clearChat();
   else if(selected?.jid)messages=recentByChat[selected.jid]||[];
@@ -392,13 +396,13 @@ async function refresh() {
   }
   renderConnection();renderList();
   if(previousStatus!==connection.status||wasConnected!==connected())renderChat();else renderMessages();
- }catch(error){if(epoch===chatEpoch){if(!connected()){connection={status:'error',error:error.message};renderList();renderChat();}else connection.error=error.message;renderConnection();$('queue-note').textContent='Falha na consulta: '+error.message;notify(error.message);}}
+ }catch(error){if(epoch===chatEpoch){syncFailed=true;if(!hasSnapshot)connection={status:'error',error:error.message};else connection.error=error.message;renderConnection();renderList();if(!hasSnapshot)renderChat();$('queue-note').textContent=hasSnapshot?'Conexão instável. Conversas preservadas; tentando reconectar automaticamente.':'Falha na sincronização. Tentando novamente automaticamente.';}}
  finally{refreshRunning=false;}
 }
 function openConnection(){confirmingDisconnect=false;renderConnection();$('connection-dialog').showModal();}
 $('connection').onclick=openConnection;
 $('toggle-connection').onclick=async()=>{
- if(changingConnection)return;
+ if(changingConnection||syncFailed)return;
  if(connected()&&!confirmingDisconnect){confirmingDisconnect=true;renderConnection();return;}
  const action=connected()?'disconnect':'connect';
  changingConnection=true;
