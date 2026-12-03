@@ -279,7 +279,7 @@ function renderChat() {
   return;
  }
  const person=selected;
- panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&["waiting","ai"].includes(person.cycleStatus)?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila IA (respostas automáticas ainda desativadas)">Devolver para IA</button><button class="btn" disabled>Transferir</button><button class="btn" disabled>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
+ panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&["waiting","ai"].includes(person.cycleStatus)?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila IA (respostas automáticas ainda desativadas)">Devolver para IA</button><button class="btn" disabled>Transferir</button><button class="btn" id="finish" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"}>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
  <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.cycleStatus==='human'?'Responsável: '+escapeHtml(ownerLabel(person)):person.cycleStatus==='ai'?'Atendimento IA':'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
  <form class="composer" id="composer"><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose"><span>Envio de mensagens ainda não habilitado.</span><div class="compose-line"><button class="btn icon" disabled aria-label="Anexos">+</button><input disabled placeholder="Digite uma mensagem..."><button class="btn primary" disabled>${icon('send')}</button></div></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
@@ -296,6 +296,18 @@ function renderChat() {
    activeQueue='mine';selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento assumido com sucesso.');
   }catch(error){notify(error.message);button.disabled=false;}
+  finally{refresh();}
+ };
+ $('finish').onclick=async()=>{
+  if(!person.mine||person.cycleStatus!=='human'||!confirm('Finalizar este atendimento? A conversa sairá das filas ativas.'))return;
+  const button=$('finish');button.disabled=true;$('return-ai').disabled=true;
+  try{
+   await request('finish',{cycleId:person.cycleId});
+   chatEpoch++;
+   threads=threads.filter(p=>p.cycleId!==person.cycleId);
+   if(selected?.cycleId===person.cycleId){selected=null;messages=[];}
+   renderList();renderChat();notify('Atendimento finalizado.');
+  }catch(error){notify(error.message);renderChat();}
   finally{refresh();}
  };
  $('return-ai').onclick=async()=>{
