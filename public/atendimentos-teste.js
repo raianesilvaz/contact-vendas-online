@@ -138,6 +138,23 @@
           const latest=recent[recent.length-1];
           return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
+        const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
+        const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
+        const selectedCycle=active.find(c=>c.jid===payload?.jid);
+        if(selectedCycle&&payload?.visible===true){
+          const rows=incoming(selectedCycle).map(message_id=>({user_id:data.session.user.id,cycle_id:selectedCycle.cycleId,message_id}));
+          if(rows.length){const {error}=await readTable.upsert(rows,{onConflict:'user_id,cycle_id,message_id',ignoreDuplicates:true});if(error)throw Error('Não foi possível registrar a leitura.');}
+        }
+        for(const c of active){
+          const ids=incoming(c);let count=0;
+          for(let i=0;i<ids.length;i+=100){
+            const batch=ids.slice(i,i+100);
+            const {data:seen,error}=await window.supabaseClient.from('contact_attendance_read_receipts').select('message_id').eq('user_id',data.session.user.id).eq('cycle_id',c.cycleId).in('message_id',batch);
+            if(error)throw Error('Não foi possível consultar as leituras.');
+            count+=batch.length-(seen||[]).length;
+          }
+          c.unreadCount=count;
+        }
         if(payload?.jid){
           const cycle=active.find(c=>c.jid===payload.jid);
           if(cycle){
