@@ -152,7 +152,22 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
     const job = await rpc('start');
     if (!job?.ok) return json({ok: false, skipped: true});
     stage = 'generation';
-    const result = await generateAttendanceReply(job, env, fetchApi);
+    let replyJob = job;
+    if (job.followup) {
+      const verdict = await generateAttendanceReply({...job, agent:{...job.agent, tools:[], sign:false,
+        model:job.agent.followClassifierModel || job.agent.model,
+        prompt:(job.agent.followClassifierPrompt || '') + '\nClassifique a conversa. Retorne action reply APENAS se houver interesse concreto e uma resposta pendente. Se houver recusa, contratação concluída, retorno combinado para outra hora, assunto incerto ou pedido para não contatar, retorne action complete. No campo message informe somente a classificação e no summary uma justificativa. Não converse com o cliente nesta classificação.'}}, env, fetchApi);
+      if (verdict.action !== 'reply') {
+        await rpc('suppress');
+        return json({ok:true,suppressed:true});
+      }
+      replyJob = {...job,agent:{...job.agent,tools:[],prompt:job.agent.prompt + '\n\nREENGAJAMENTO: O cliente ficou sem responder. Esta é a tentativa '+job.followupAttempt+'. Retome apenas o ponto que ficou pendente, em uma mensagem curta e simpática. Não repita toda a oferta, não peça novamente dados já recebidos e não afirme que a contratação foi aprovada ou concluída. Respeite pedidos de retorno e recusas. '+(job.agent.followPrompt || '')}};
+    }
+    const result = await generateAttendanceReply(replyJob, env, fetchApi);
+    if (job.followup && result.action !== 'reply') {
+      await rpc('suppress');
+      return json({ok:true,suppressed:true});
+    }
     stage = 'job_prepare';
     const ready = await rpc('prepare', result);
     if (!ready?.ok) return json({ok: false, cancelled: true});
