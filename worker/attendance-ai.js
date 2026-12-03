@@ -49,7 +49,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch) {
   for (let turn = 0; turn < 5; turn++) {
     const response = await timedFetch(fetchApi, 'https://api.openai.com/v1/responses', {
       method: 'POST', headers: {Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`, 'Content-Type': 'application/json'},
-      body: JSON.stringify(request), redirect: 'error'
+      body: JSON.stringify(request), redirect: 'manual'
     }, 45000);
     if (!response.ok) throw Error(`openai_http_${response.status}`);
     const data = await response.json();
@@ -79,7 +79,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch) {
         if (typeof args.cep !== 'string' || !/^\d{5}-?\d{3}$/.test(args.cep)) result = {error: 'CEP inválido'};
         else {
           const lookup = await timedFetch(fetchApi, `https://viacep.com.br/ws/${args.cep.replace('-', '')}/json/`, {
-            redirect: 'error'
+            redirect: 'manual'
           }, 8000);
           if (!lookup.ok) result = {error: 'Consulta indisponível'};
           else {
@@ -120,7 +120,7 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
     const response = await timedFetch(fetchApi, `${env.SUPABASE_URL}/rest/v1/rpc/contact_ai_job`, {
       method: 'POST', headers: {Authorization: `Bearer ${env.SUPABASE_PUBLISHABLE_KEY.trim()}`, apikey: env.SUPABASE_PUBLISHABLE_KEY.trim(), 'Content-Type': 'application/json'},
       body: JSON.stringify({p_token: input.token, p_operation: operation, p_data: data}),
-      redirect: 'error'
+      redirect: 'manual'
     }, 10000);
     if (!response.ok) throw Error(`job_http_${response.status}`);
     return response.json();
@@ -141,7 +141,7 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
     const response = await timedFetch(fetchApi, `https://contact-evolution.onrender.com/message/sendText/${encodeURIComponent(job.instance)}`, {
       method: 'POST', headers: {apikey: env.EVOLUTION_API_KEY.trim(), 'Content-Type': 'application/json'},
       body: JSON.stringify({number: job.jid, text: result.message, linkPreview: false}),
-      redirect: 'error'
+      redirect: 'manual'
     }, 45000);
     if (!response.ok) throw Error(`evolution_http_${response.status}`);
     const sent = await response.json();
