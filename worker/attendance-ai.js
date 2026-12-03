@@ -3,7 +3,7 @@ import { validCpf } from './agent-tools.js';
 import { customerDetailsWithEvidence, orderSummary } from './customer-evidence.js';
 
 const json = (body, status = 200) => Response.json(body, {
-  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261203-customer-evidence'}
 });
 const clamp = (value, fallback, low, high) => Math.min(high, Math.max(low, Number(value) || fallback));
 async function timedFetch(fetchApi, url, options, milliseconds) {
