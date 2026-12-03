@@ -129,3 +129,16 @@ test('configured human hours and custom order message are respected',()=>{
  const message=handoffMessage({humanStart:'08:30',humanEnd:'18:00',orderHandoffMessage:'Pedido recebido!'},'pedido_para_analise_de_credito',new Date('2026-12-03T10:00:00Z'));
  assert.ok(message.startsWith('Pedido recebido!'));assert.ok(message.includes('hoje às 8h30'));
 });
+test('follow-up classification suppresses a declined or neutral conversation before sending',async()=>{
+ const f=fixture({start:{...job,followup:true,followupAttempt:1},model:{action:'complete',message:'DECLINED',summary:'Cliente recusou.'}});
+ await attendanceAi(request(),env,f.fetch);
+ assert.equal(f.calls.some(c=>c.url.includes('/sendText/')),false);
+ assert.equal(f.calls.at(-1).body.p_operation,'suppress');
+});
+test('interested follow-up uses pending conversation context and attempt number',async()=>{
+ const f=fixture({start:{...job,followup:true,followupAttempt:2},model:answer});
+ await attendanceAi(request(),env,f.fetch);
+ const calls=f.calls.filter(c=>c.url.includes('openai.com'));
+ assert.equal(calls.length,2);assert.ok(calls[1].body.instructions.includes('tentativa 2'));
+ assert.equal(f.calls.filter(c=>c.url.includes('/sendText/')).length,1);
+});
