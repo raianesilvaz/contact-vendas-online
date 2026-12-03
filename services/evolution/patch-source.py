@@ -20,7 +20,7 @@ change(service,'  public async profilePicture(number: string) {','''  private co
         const seen = new Set<string>();
         return rows.filter((r:any)=>{const k=r.key;if(!k?.id||!/^\\d+@(s\\.whatsapp\\.net|lid)$/.test(k.remoteJid||'')||seen.has(k.remoteJid))return false;seen.add(k.remoteJid);return true;});
       },
-      sendChat: (r:any) => this.client.fetchMessageHistory(100,r.key,r.messageTimestamp)
+      sendChat: (r:any) => this.client.fetchMessageHistory(100,r.key,ContactHistory.timestampMs(r.messageTimestamp))
     });
     return this.contactHistoryCoordinator;
   }
