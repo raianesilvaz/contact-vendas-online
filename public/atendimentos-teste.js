@@ -13,7 +13,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST'};
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -62,6 +62,11 @@
           if(!res.ok)throw Error(value.error||'Falha na Evolution.');
           return value;
         };
+        if(action==='send'){
+          const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message});
+          if(!signedOut)reply({value:sent});
+          return;
+        }
         const health=await call();
         const numbers=(health.numbers||[]).filter(n=>n.state==='open');
         const conversations=[],messages=[],recentByChat=Object.create(null);

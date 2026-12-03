@@ -1,3 +1,4 @@
+import { sendAttendanceMessage } from './attendance-send.js';
 function reply(status, body) {
   return Response.json(body, {status, headers: {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }
@@ -7,7 +8,7 @@ function contactPhone(key) {
   const match=/^([1-9][0-9]{6,14})@s\.whatsapp\.net$/.exec(candidate);
   return match?'+'+match[1]:'';
 }
-export async function evolutionHealth(request, env) {
+export async function evolutionHealth(request, env, fetchApi = fetch) {
   if (!['GET','POST'].includes(request.method)) return reply(405,{error:'Método não permitido.'});
   const authorization = request.headers.get('Authorization');
   if (!authorization?.match(/^Bearer [^\s]+$/i)) return reply(401,{error:'Entre no CONTACT.'});
@@ -20,7 +21,7 @@ export async function evolutionHealth(request, env) {
     if (!key || typeof key !== 'string') return reply(503,{error:'Variável SUPABASE_PUBLISHABLE_KEY ausente no Worker.'});
     const headers = {authorization,apikey:key.trim()};
     stage = 'requisição de sessão';
-    const identity = await fetch(base+'/auth/v1/user',{headers,redirect:'manual'});
+    const identity = await fetchApi(base+'/auth/v1/user',{headers,redirect:'manual'});
     if (identity.status >= 300 && identity.status < 400) return reply(503,{error:'Supabase retornou redirecionamento HTTP '+identity.status+'.'});
     if (!identity.ok) return reply(identity.status===401||identity.status===403?401:503,{error:'Não foi possível validar a sessão.'});
     stage = 'leitura da sessão';
@@ -29,7 +30,7 @@ export async function evolutionHealth(request, env) {
     stage = 'perfil';
     const url = new URL(base+'/rest/v1/profiles');
     url.search = new URLSearchParams({select:'role,active',id:'eq.'+user.id,limit:'1'});
-    const profiles = await fetch(url.toString(),{headers,redirect:'manual'});
+    const profiles = await fetchApi(url.toString(),{headers,redirect:'manual'});
     if (!profiles.ok) return reply(503,{error:'Não foi possível validar o perfil.'});
     const [profile] = await profiles.json();
     if (profile?.active !== true || profile.role !== 'admin') return reply(403,{error:'Acesso exclusivo do administrador.'});
@@ -42,6 +43,7 @@ export async function evolutionHealth(request, env) {
     if(request.method==='POST'){
       if(request.headers.get('Origin')!==new URL(request.url).origin) return reply(403,{error:'Origem inválida.'});
       let input; try{input=await request.json()}catch{return reply(400,{error:'Dados inválidos.'})}
+      if(input.action==='send')return sendAttendanceMessage(input,env,headers,fetchApi);
       const name=typeof input.name==='string'?input.name.trim():'';
       if(!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,59}$/.test(name))return reply(400,{error:'Use um nome de até 60 caracteres, sem acentos.'});
       if(input.action==='history'){readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
@@ -50,7 +52,7 @@ export async function evolutionHealth(request, env) {
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
       else return reply(400,{error:'Ação inválida.'});
     }
-    const upstream = await fetch('https://contact-evolution.onrender.com'+endpoint,{
+    const upstream = await fetchApi('https://contact-evolution.onrender.com'+endpoint,{
       method,body,headers:{apikey:env.EVOLUTION_API_KEY,Accept:'application/json','Content-Type':'application/json'},redirect:'manual',signal:controller.signal
     });
     if (!upstream.ok) return reply(502,{error:'Evolution retornou HTTP '+upstream.status+'.'});

@@ -149,6 +149,7 @@ const states = {disconnected:'Conectar meu WhatsApp',connecting:'Conectando…',
 let connection={status:'loading'}, threads=[], selected=null, messages=[], refreshRunning=false, sending=false, changingConnection=false;
 let nextRequest=0, chatEpoch=0, toastTimer, confirmingDisconnect=false;
 const pending = new Map();
+const outgoingRequests = new Map();
 const drafts = new Map();
 const compact = matchMedia('(max-width: 890px)');
 let detailsOpen = !compact.matches;
@@ -281,9 +282,10 @@ function renderChat() {
   return;
  }
  const person=selected;
+ const canSend=person.mine===true&&person.cycleStatus==='human';
  panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&["waiting","ai"].includes(person.cycleStatus)?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila da IA">Devolver para IA</button><button class="btn" disabled>Transferir</button><button class="btn" id="finish" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"}>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
- <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.cycleStatus==='human'?'Responsável: '+escapeHtml(ownerLabel(person)):person.cycleStatus==='ai'?(person.aiFinished?'IA concluída · Aguardando atendente':'Atendimento IA'):'Aguardando responsável'} · Envio bloqueado</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
- <form class="composer" id="composer"><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose"><span>Envio de mensagens ainda não habilitado.</span><div class="compose-line"><button class="btn icon" disabled aria-label="Anexos">+</button><input disabled placeholder="Digite uma mensagem..."><button class="btn primary" disabled>${icon('send')}</button></div></div>`;
+ <div class="chat-meta">Número: ${escapeHtml(person.jid.split('|')[0])} · ${person.cycleStatus==='human'?'Responsável: '+escapeHtml(ownerLabel(person)):person.cycleStatus==='ai'?(person.aiFinished?'IA concluída · Aguardando atendente':'Atendimento IA'):'Aguardando responsável'} · ${canSend?'Envio liberado':'Assuma a conversa para enviar'}</div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
+ <form class="composer" id="composer" ${canSend?'':'hidden'}><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose" ${canSend?'hidden':''}><span>Assuma esta conversa para enviar mensagens ao cliente.</span></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
  <dl class="details-channel"><dt>Canal</dt><dd>WhatsApp</dd></dl><div class="contact-fields"><label>Etiquetas<button class="btn" disabled>+ Etiqueta</button></label><label>Cidade<input disabled placeholder="Não informada"></label><label>Observações<textarea disabled rows="4" placeholder="Disponível em próxima etapa"></textarea></label><button class="btn primary" disabled>Salvar contato</button><button class="btn" disabled>Histórico de atendimentos</button><p class="pilot-hint">Campos e ações em preparação. Nenhum dado será alterado nesta prévia.</p></div>`;
@@ -354,13 +356,16 @@ function renderChat() {
  draft.oninput=()=>{drafts.set(keyFor(person),draft.value);send.disabled=sending||!draft.value.trim();};
  draft.onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}};
  form.onsubmit=async event=>{
-  event.preventDefault();const body=draft.value.trim();if(!body||sending||!connected())return;
+  event.preventDefault();const body=draft.value.trim();if(!body||sending||!connected()||!canSend||selected?.cycleId!==person.cycleId)return;
   sending=true;send.disabled=true;const epoch=chatEpoch;
   try {
-   const sent=await request('send',{message:body,jid:person.jid,phone:person.phone});
+   let outgoing=outgoingRequests.get(person.cycleId);
+   if(!outgoing||outgoing.body!==body){outgoing={id:crypto.randomUUID(),body};outgoingRequests.set(person.cycleId,outgoing);}
+   const sent=await request('send',{cycleId:person.cycleId,requestId:outgoing.id,message:body});
+   outgoingRequests.delete(person.cycleId);
    if(epoch!==chatEpoch)return;
    drafts.delete(keyFor(person));
-   if(selected===person){selected={...person,jid:sent.jid};messages.push(sent);}
+   if(selected?.cycleId===person.cycleId){selected={...selected,jid:sent.jid};messages=messages.filter(m=>m.id!==sent.id);messages.push(sent);recentByChat[sent.jid]=messages;}
    threads=[{...person,jid:sent.jid,body:sent.body,at:sent.at},...threads.filter(item=>item.jid!==sent.jid)];
    renderList();renderChat();
   }catch(error){if(epoch===chatEpoch)notify(error.message);}
@@ -436,7 +441,7 @@ $('list').onclick=event=>{
 };
 document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 $('connection').hidden=true;$('new-conversation').hidden=true;
-const pilotStyle=document.createElement('style');pilotStyle.textContent='.composer{display:none!important} #connection,#new-conversation{display:none!important}';document.head.append(pilotStyle);
+const pilotStyle=document.createElement('style');pilotStyle.textContent='#connection,#new-conversation{display:none!important}';document.head.append(pilotStyle);
 renderConnection();renderList();renderChat();refresh();
 setInterval(()=>{if(!document.hidden)refresh();},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
