@@ -128,42 +128,20 @@
           if(!signedOut)reply({value:sent});
           return;
         }
-        // Stored history must remain readable regardless of WhatsApp connection state.
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
-        if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
-        const health=await call().catch(()=>({numbers:[]}));
-        const numbers=(health.numbers||[]).filter(n=>n.state==='open');
-        const historyNumbers=[...new Set(queue.map(c=>c.instance_name).filter(Boolean))].map(name=>({name}));
-        const conversations=[],messages=[],recentByChat=Object.create(null);
-        for(const n of historyNumbers){
-          const history=await call({action:'history',name:n.name});
-          const grouped=new Map();
-          for(const m of history.messages||[]){
-            const key=n.name+'|'+m.jid;
-            (recentByChat[key] ||= []).push(m);
-            const prev=grouped.get(key);
-            if(!prev||m.at>prev.at)grouped.set(key,{...m,jid:key,phone:m.phone||prev?.phone||(m.jid.endsWith('@s.whatsapp.net')?'+'+m.jid.split('@')[0]:''),name:m.name||prev?.name||''});
-            else {if(!prev.name&&m.name)prev.name=m.name;if(!prev.phone&&m.phone)prev.phone=m.phone;}
-          }
-          conversations.push(...grouped.values());
-          if(typeof payload?.jid==='string'&&payload.jid.startsWith(n.name+'|')){
-            const jid=payload.jid.slice(n.name.length+1);
-            if(/^\d+@(s\.whatsapp\.net|lid)$/.test(jid)){
-              const recent=(history.messages||[]).filter(m=>m.jid===jid);
-              messages.push(...recent.sort((a,b)=>a.at-b.at));
-            }
-          }
-        }
-        for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
+        // Read durable linked messages through the same authorized active queue.
+        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_stored_snapshot');
+        if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar as conversas salvas.');
+        const recentByChat=Object.create(null);
+        for(const c of queue)recentByChat[c.instance_name+'|'+c.jid]=(c.messages||[]).slice().sort((a,b)=>a.at-b.at);
         const {data:labelRows,error:labelError}=await window.supabaseClient.rpc('contact_attendance_label_snapshot');
         if(labelError)throw Error('Não foi possível carregar as etiquetas.');
         const labelMap=new Map((labelRows||[]).map(r=>[r.cycle_id,r.labels]));
         const active=queue.map(c=>{
           const jid=c.instance_name+'|'+c.jid;
           const opened=Date.parse(c.opened_at);
-          const recent=(recentByChat[jid]||[]).filter(m=>m.at>=opened);
+          const recent=recentByChat[jid]||[];
           recentByChat[jid]=recent;
-          const previous=conversations.find(m=>m.jid===jid);
+          const previous={name:c.name,phone:c.phone};
           const latest=recent[recent.length-1];
           return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
@@ -192,7 +170,7 @@
             recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal'}))].sort((a,b)=>a.at-b.at);
           }
         }
-        if(!signedOut)reply({value:{status:numbers.length?'connected':'disconnected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
+        if(!signedOut)reply({value:{status:'connected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
       } catch (error) {
         reply({error:error.message||'Não foi possível consultar a Evolution.'});
       }
