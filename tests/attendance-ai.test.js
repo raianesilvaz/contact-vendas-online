@@ -201,3 +201,29 @@ test('names and email must match whole values and preserve formatting variations
  const safe=customerDetailsWithEvidence({name:'José Silva',mother:'Ana',email:'teste@example.com'},[{direction:'in',body:'JOSE SILVA\nMariana\nmeuteste@example.com'}]);
  assert.equal(safe.name,'José Silva');assert.equal(safe.mother,'');assert.equal(safe.email,'');
 });
+
+test('after the first form missing phone and city produce one natural reminder',async()=>{
+ const result=await generateAttendanceReply({...job,agent:{...job.agent,prompt:creditPrompt},messages:[...commercialMessages,{direction:'out',body:creditPrompt},{direction:'in',body:'Miguel Oliveira\n15/08/1985\n529.982.247-25\nAna Oliveira\nmiguel@example.com'}]},env,async()=>modelResponse(orderModel({...orderDetails,city:''})));
+ assert.equal(result.action,'reply');assert.ok(result.message.includes('segundo telefone'));assert.ok(result.message.includes('cidade'));
+ assert.ok(!result.message.includes('análise de crédito'));assert.ok(!result.message.includes('\n'));assert.ok(!result.message.includes('CPF'));
+});
+test('single missing city gets a short question without another form',async()=>{
+ const {missingFieldsMessage}=await import('../worker/missing-fields.js');
+ assert.equal(missingFieldsMessage(['cidade'],{},[],{}),'Ops, ainda falta a sua cidade. Pode me mandar, por favor? 😊');
+});
+test('missing-data reminders vary the opening without changing pending fields',async()=>{
+ const {missingFieldsMessage}=await import('../worker/missing-fields.js');
+ const first=missingFieldsMessage(['segundo telefone'],{},[{direction:'out',body:creditPrompt}],{});
+ const second=missingFieldsMessage(['segundo telefone'],{},[{direction:'out',body:creditPrompt},{direction:'out',body:first}],{});
+ assert.notEqual(first,second);assert.ok(second.includes('segundo telefone'));assert.ok(!second.includes('CPF'));
+});
+test('an invalid CPF asks for correction instead of treating it as absent',async()=>{
+ const {missingFieldsMessage}=await import('../worker/missing-fields.js');
+ const message=missingFieldsMessage(['CPF válido'],{},[{direction:'out',body:creditPrompt}],{cpf:'11111111111'});
+ assert.ok(message.includes('não passou na validação'));assert.ok(message.includes('conferir os números'));assert.ok(!message.includes('NOME COMPLETO'));assert.ok(!message.includes('11111111111'));
+});
+test('larger follow-up requests keep a readable list without the initial credit heading',async()=>{
+ const {missingFieldsMessage}=await import('../worker/missing-fields.js');
+ const message=missingFieldsMessage(['nome completo','CPF válido','e-mail'],{},[{direction:'out',body:creditPrompt}],{});
+ assert.ok(message.includes('NOME COMPLETO:\nCPF:\nEmail:'));assert.ok(!message.includes('Para fazer a sua análise'));
+});
