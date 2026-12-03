@@ -1,3 +1,4 @@
+import { agentTools } from './agent-tools.js';
 import { openaiHealth } from './openai-health.js';
 import { evolutionHealth } from './evolution-health.js';
 import { contactAiHelp } from './contact-ai-help.js';
@@ -7,6 +8,7 @@ import { attendancePreview } from './attendance-preview.js';
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path === '/api/agents/tools/test') return agentTools(request, env);
     if (path === '/api/openai/health') return openaiHealth(request, env);
     if (path === '/api/evolution/health') return evolutionHealth(request, env);
     if (path === '/api/contact-ai/help') return contactAiHelp(request, env);
