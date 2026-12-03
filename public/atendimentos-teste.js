@@ -13,7 +13,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST',image:'POST'};
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -69,6 +69,7 @@
           if(!res.ok)throw Error(value.error||'Falha na Evolution.');
           return value;
         };
+        if(action==='image'){const value=await call({action:'image',cycleId:payload?.cycleId,id:payload?.id});if(!signedOut)reply({value});return;}
         if(action==='send'){
           const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});
           if(!signedOut)reply({value:sent});
