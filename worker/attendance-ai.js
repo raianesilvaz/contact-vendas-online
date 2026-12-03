@@ -42,7 +42,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch) {
   if (effort) request.reasoning = {effort};
   for (let turn = 0; turn < 5; turn++) {
     const response = await fetchApi('https://api.openai.com/v1/responses', {
-      method: 'POST', headers: {Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json'},
+      method: 'POST', headers: {Authorization: `Bearer ${env.OPENAI_API_KEY.trim()}`, 'Content-Type': 'application/json'},
       body: JSON.stringify(request), redirect: 'error', signal: AbortSignal.timeout(45000)
     });
     if (!response.ok) throw Error(`openai_http_${response.status}`);
@@ -112,7 +112,7 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
   if (typeof input?.token !== 'string' || !/^[a-f0-9]{64}$/.test(input.token)) return json({error: 'invalid_job'}, 400);
   const rpc = async (operation, data = {}) => {
     const response = await fetchApi(`${env.SUPABASE_URL}/rest/v1/rpc/contact_ai_job`, {
-      method: 'POST', headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json'},
+      method: 'POST', headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY.trim(), 'Content-Type': 'application/json'},
       body: JSON.stringify({p_token: input.token, p_operation: operation, p_data: data}),
       redirect: 'error', signal: AbortSignal.timeout(10000)
     });
@@ -121,16 +121,19 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
   };
   let sending = false;
   let acceptedId = '';
+  let stage = 'job_start';
   try {
     const job = await rpc('start');
     if (!job?.ok) return json({ok: false, skipped: true});
+    stage = 'generation';
     const result = await generateAttendanceReply(job, env, fetchApi);
+    stage = 'job_prepare';
     const ready = await rpc('prepare', result);
     if (!ready?.ok) return json({ok: false, cancelled: true});
     // The database performs a final ownership check immediately before this send.
     sending = true;
     const response = await fetchApi(`https://contact-evolution.onrender.com/message/sendText/${encodeURIComponent(job.instance)}`, {
-      method: 'POST', headers: {apikey: env.EVOLUTION_API_KEY, 'Content-Type': 'application/json'},
+      method: 'POST', headers: {apikey: env.EVOLUTION_API_KEY.trim(), 'Content-Type': 'application/json'},
       body: JSON.stringify({number: job.jid, text: result.message, linkPreview: false}),
       redirect: 'error', signal: AbortSignal.timeout(45000)
     });
@@ -144,7 +147,8 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
   } catch (error) {
     // Once send begins a timeout is ambiguous. Never replay an uncertain WhatsApp send.
     const code = acceptedId ? 'receipt_pending' : sending ? 'send_uncertain' :
-      /^openai_http_\d+$/.test(error.message) ? error.message : 'generation_failed';
+      /^(openai_http_|job_http_)\d+$/.test(error.message) ? error.message :
+      stage === 'generation' ? 'generation_failed' : 'job_unavailable';
     try { await rpc('fail', {code, messageId: acceptedId}); } catch { /* Dispatcher reconciles expired jobs. */ }
     console.error('Attendance AI job failed', code);
     return json({error: code}, 503);

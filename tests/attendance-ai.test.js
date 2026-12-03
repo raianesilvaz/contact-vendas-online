@@ -95,3 +95,12 @@ test('transfer function returns customer message and internal summary',async()=>
  const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido',summary:'Dados recebidos.',message:'A equipe vai continuar.'})}]});
  assert.deepEqual(await generateAttendanceReply(job,env,fetch),{action:'transfer',summary:'Dados recebidos.',message:'A equipe vai continuar.'});
 });
+test('server credentials are trimmed before making authenticated requests',async()=>{
+ const f=fixture();
+ const fetch=async(url,options)=>{
+  for(const value of Object.values(options.headers))assert.equal(value,value.trim());
+  return f.fetch(url,options);
+ };
+ const whitespace={...env,SUPABASE_PUBLISHABLE_KEY:' publishable-test\n',OPENAI_API_KEY:' openai-test\n',EVOLUTION_API_KEY:' evolution-test\n'};
+ assert.equal((await attendanceAi(request(),whitespace,fetch)).status,200);
+});
