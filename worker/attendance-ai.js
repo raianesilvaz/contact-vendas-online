@@ -16,7 +16,25 @@ const functionTool = (name, description, properties, required) => ({
 });
 const string = {type: 'string'};
 
-export async function generateAttendanceReply(job, env, fetchApi = fetch) {
+export function handoffMessage(config, reason = '', now = new Date()) {
+  const isOrder = reason === 'pedido_para_analise_de_credito';
+  const base = (isOrder ? config.orderHandoffMessage : config.transfer) || (isOrder
+    ? 'Tudo certo, recebi seus dados! 😊\n\nVou encaminhar seu pedido para um de nossos atendentes conferir as informações e continuar sua contratação por aqui. 💚'
+    : 'Obrigada pelo contato! 😊\n\nVou encaminhar seu atendimento para nossa equipe continuar com você por aqui.');
+  const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+  const start = validTime(config.humanStart) ? config.humanStart : '09:00';
+  const end = validTime(config.humanEnd) ? config.humanEnd : '17:00';
+  const parts = new Intl.DateTimeFormat('en-GB', {timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(now);
+  const local = parts.find(p => p.type === 'hour').value + ':' + parts.find(p => p.type === 'minute').value;
+  const isOpen = start === end || (start < end ? local >= start && local < end : local >= start || local < end);
+  if (isOpen) return base;
+  const day = local < start ? 'hoje' : 'amanhã';
+  const [hour, minute] = start.split(':');
+  const opening = Number(hour) + 'h' + (minute === '00' ? '' : minute);
+  return `${base}\n\n🕘 Nossa equipe está fora do expediente e retorna ${day} às ${opening}. Assim que voltarmos, daremos continuidade ao seu atendimento por aqui!`;
+}
+
+export async function generateAttendanceReply(job, env, fetchApi = fetch, now = new Date()) {
   const config = job.agent;
   const tools = [];
   if (config.tools?.includes('Validar CPF')) tools.push(functionTool('validar_cpf',
@@ -61,6 +79,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch) {
       if (!['reply', 'transfer', 'complete'].includes(result.action) || typeof result.message !== 'string' ||
           !result.message.trim() || result.message.length > 8000 || typeof result.summary !== 'string' ||
           result.summary.length > 10000 || (result.action !== 'reply' && !result.summary.trim())) throw Error('invalid_model_reply');
+      if (result.action !== 'reply') result.message = handoffMessage(config, '', now);
       if (config.sign && config.name) result.message = `*${String(config.name).slice(0,100)}*\n${result.message}`;
       return result;
     }
@@ -71,7 +90,8 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch) {
       if (call.name === 'transfer_to_human') {
         if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > 8000 ||
             typeof args.summary !== 'string' || !args.summary.trim() || args.summary.length > 10000) throw Error('invalid_transfer');
-        return {action: 'transfer', message: args.message, summary: args.summary};
+        const message = handoffMessage(config, args.reason, now);
+        return {action: 'transfer', message: config.sign && config.name ? `*${String(config.name).slice(0,100)}*\n${message}` : message, summary: args.summary};
       }
       if (call.name === 'validar_cpf' && config.tools?.includes('Validar CPF')) {
         result = {valid: validCpf(args.cpf), note: 'Validação matemática. Não confirma identidade nem crédito.'};
