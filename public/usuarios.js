@@ -101,20 +101,22 @@ function renderUsers() {
       <td><div class="user-identity"><span class="user-list-avatar">${escapeHtml(initials(user.full_name))}</span><div><strong>${escapeHtml(user.full_name)}</strong><small>${escapeHtml(user.email)}</small></div></div></td>
       <td><span class="role-badge ${escapeHtml(user.role)}">${escapeHtml(roleLabels[user.role] || user.role)}</span></td>
       <td><span class="account-status ${user.active ? 'active' : 'inactive'}"><i></i>${user.active ? 'Ativo' : 'Inativo'}</span></td>
+      <td style="text-align:center"><input type="checkbox" data-attendance="${escapeHtml(user.id)}" aria-label="Atendimento: ${escapeHtml(user.full_name)}" title="${user.role==='admin'?'Administrador possui acesso automático':'Permissão de atendimento'}" style="accent-color:#008b8b;width:17px;height:17px" ${user.role==='admin'||user.attendance_enabled?'checked':''} ${user.role==='admin'||user.attendance_enabled===undefined?'disabled':''}></td>
       <td><span class="last-access">${escapeHtml(formatDate(user.last_sign_in_at))}</span></td>
       <td><div class="user-actions"><button type="button" data-action="role" data-id="${user.id}" title="Alterar perfil" aria-label="Alterar perfil">✎</button><button type="button" data-action="password" data-id="${user.id}" title="Definir senha temporária" aria-label="Definir senha temporária">🔑</button><button type="button" data-action="reset" data-id="${user.id}" title="Enviar recuperação de senha" aria-label="Enviar recuperação de senha">↻</button><button type="button" class="${user.active ? 'deactivate' : 'activate'}" data-action="toggle" data-id="${user.id}" title="${user.active ? 'Desativar conta' : 'Ativar conta'}" aria-label="${user.active ? 'Desativar conta' : 'Ativar conta'}">${user.active ? '○' : '✓'}</button></div></td>
     </tr>`).join('');
 }
 
 async function loadUsers() {
-  usersList.innerHTML = '<tr><td colspan="5" class="users-loading">Carregando usuários...</td></tr>';
+  usersList.innerHTML = '<tr><td colspan="6" class="users-loading">Carregando usuários...</td></tr>';
   try {
     const data = await callAdminUsers({ action: 'list' });
     users = data.users;
+    if(!window.APP_PREVIEW_MODE){const {data:flags,error}=await window.supabaseClient.from('profiles').select('id,attendance_enabled');if(error)throw error;const map=new Map(flags.map(p=>[p.id,p.attendance_enabled]));users.forEach(u=>u.attendance_enabled=map.get(u.id));}else users.forEach(u=>u.attendance_enabled=Boolean(u.attendance_enabled));
     renderSummary();
     renderUsers();
   } catch (error) {
-    usersList.innerHTML = '<tr><td colspan="5" class="users-loading error-state">Não foi possível carregar os usuários.</td></tr>';
+    usersList.innerHTML = '<tr><td colspan="6" class="users-loading error-state">Não foi possível carregar os usuários.</td></tr>';
     showToast('Falha ao carregar', error.message, true);
   }
 }
@@ -232,6 +234,12 @@ document.querySelector('#closeCreate').addEventListener('click', () => { createC
 userForm.addEventListener('submit', inviteUser);
 userSearch.addEventListener('input', renderUsers);
 userFilters.addEventListener('click', event => { const button = event.target.closest('button[data-filter]'); if (!button) return; userFilters.querySelector('.active')?.classList.remove('active'); button.classList.add('active'); currentFilter = button.dataset.filter; renderUsers(); });
+usersList.addEventListener('change',async event=>{
+ const box=event.target.closest('input[data-attendance]');if(!box)return;
+ const user=users.find(u=>u.id===box.dataset.attendance);if(!user||user.role==='admin')return;
+ const next=box.checked;box.disabled=true;
+ try{if(window.APP_PREVIEW_MODE){const items=previewUsers();const item=items.find(u=>u.id===user.id);if(item)item.attendance_enabled=next;localStorage.setItem(previewStorageKey,JSON.stringify(items));}else{const {data,error}=await window.supabaseClient.from('profiles').update({attendance_enabled:next}).eq('id',user.id).select('id,attendance_enabled').single();if(error||data?.attendance_enabled!==next)throw Error(error?.message||'Alteração não confirmada.');}user.attendance_enabled=next;showToast('Flag atualizada','Preferência de atendimento salva.');}catch(e){box.checked=Boolean(user.attendance_enabled);showToast('Falha ao salvar',e.message,true);}finally{box.disabled=false;renderUsers();}
+});
 usersList.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
