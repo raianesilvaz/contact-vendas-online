@@ -135,6 +135,11 @@
 .label-picker .label-option input{width:16px;height:16px;flex:0 0 16px;margin:0;padding:0;accent-color:var(--teal)}
 .label-picker .label-option>span{min-width:0}
 .label-picker .channel-tag{display:inline-block;max-width:100%;padding:4px 8px;border:1px solid;border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+/* Rounded contact labels share the same shape in every attendance surface. */
+.thread .contact-label,.header-tags .contact-label,#contact-labels .contact-label,.label-picker .contact-label{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:21px;padding:3px 9px;border:1px solid;border-radius:999px;font-size:10px;font-weight:700;line-height:1.35;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;letter-spacing:.01em}
+#contact-labels{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#contact-labels .contact-label,.label-picker .contact-label{min-height:25px;padding:4px 11px;font-size:11px}
+.header-label-add{border-radius:999px;padding:3px 8px;min-height:21px}
 </style>
 </head>
 <body>
@@ -299,7 +304,7 @@ function closeDetails() {
  $('show-info').focus();
 }
 function connectionLabel(p){return typeof p.instanceLabel==='string'&&p.instanceLabel.trim()?p.instanceLabel.trim():p.jid.split('|')[0];}
-function labelMarkup(p){return (p.labels||[]).map(l=>{const color=/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#087d82';const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));const ink=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#111':'#fff';return '<span class="channel-tag" style="background:'+color+';color:'+ink+';border-color:'+color+'">'+escapeHtml(l.name)+'</span>';}).join(' ');}
+function labelMarkup(p){return (p.labels||[]).map(l=>{const color=/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#087d82';const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));const ink=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>150?'#111':'#fff';return '<span class="channel-tag contact-label" style="background:'+color+';color:'+ink+';border-color:'+color+'">'+escapeHtml(l.name)+'</span>';}).join(' ');}
 function bindLabelButtons(){document.querySelectorAll('[data-add-label]').forEach(b=>b.onclick=()=>openLabelPicker(selected));}
 async function openLabelPicker(person){
  if(!person?.cycleId)return;
