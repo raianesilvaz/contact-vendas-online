@@ -244,7 +244,7 @@ function renderList() {
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
-  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span> ${ageMarkup(person)}</span><span class="thread-time">${time(person.at)}</span></button>`
+  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span> ${ageMarkup(person)}</span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Nenhum atendimento na fila':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
@@ -416,7 +416,7 @@ async function refresh() {
  refreshRunning=true;
  const requested=selected?.jid,wasConnected=connected(),previousStatus=connection.status,epoch=chatEpoch;
  try{
-  const data=await request('status',{jid:requested});
+  const data=await request('status',{jid:requested,visible:!document.hidden&&Boolean(requested)});
   if(changingConnection||epoch!==chatEpoch)return;
   if(data.status!=='connected'&&hasSnapshot)throw Error('WhatsApp temporariamente indisponível.');
   syncFailed=false;hasSnapshot=data.status==='connected';
