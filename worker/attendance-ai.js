@@ -1,3 +1,4 @@
+import { usageRecord } from './ai-usage.js';
 import { validCpf } from './agent-tools.js';
 
 const json = (body, status = 200) => Response.json(body, {
@@ -34,7 +35,7 @@ export function handoffMessage(config, reason = '', now = new Date()) {
   return `${base}\n\n🕘 Nossa equipe está fora do expediente e retorna ${day} às ${opening}. Assim que voltarmos, daremos continuidade ao seu atendimento por aqui!`;
 }
 
-export async function generateAttendanceReply(job, env, fetchApi = fetch, now = new Date()) {
+export async function generateAttendanceReply(job, env, fetchApi = fetch, now = new Date(), onUsage = async () => {}) {
   const config = job.agent;
   const tools = [];
   if (config.tools?.includes('Validar CPF')) tools.push(functionTool('validar_cpf',
@@ -71,6 +72,8 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
     }, 45000);
     if (!response.ok) throw Error(`openai_http_${response.status}`);
     const data = await response.json();
+    const usage = usageRecord(data, job.usageKind || (job.followup ? 'reengagement' : 'reply'));
+    if (usage) { try { await onUsage(usage); } catch { console.error('AI usage recording failed'); } }
     if (data.status !== 'completed') throw Error('openai_incomplete');
     const calls = (data.output || []).filter(x => x.type === 'function_call');
     if (!calls.length) {
@@ -152,18 +155,22 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
     const job = await rpc('start');
     if (!job?.ok) return json({ok: false, skipped: true});
     stage = 'generation';
+    const recordUsage = async usage => {
+      const response = await timedFetch(fetchApi, `${env.SUPABASE_URL}/rest/v1/rpc/contact_ai_record_usage`, {method:'POST',redirect:'manual',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY.trim(),'Content-Type':'application/json'},body:JSON.stringify({p_token:input.token,p_usage:usage})},10000);
+      if (!response.ok || await response.json() !== true) throw Error('usage_record_failed');
+    };
     let replyJob = job;
     if (job.followup) {
-      const verdict = await generateAttendanceReply({...job, agent:{...job.agent, tools:[], sign:false,
+      const verdict = await generateAttendanceReply({...job, usageKind:'classifier', agent:{...job.agent, tools:[], sign:false,
         model:job.agent.followClassifierModel || job.agent.model,
-        prompt:(job.agent.followClassifierPrompt || '') + '\nClassifique a conversa. Retorne action reply APENAS se houver interesse concreto e uma resposta pendente. Se houver recusa, contratação concluída, retorno combinado para outra hora, assunto incerto ou pedido para não contatar, retorne action complete. No campo message informe somente a classificação e no summary uma justificativa. Não converse com o cliente nesta classificação.'}}, env, fetchApi);
+        prompt:(job.agent.followClassifierPrompt || '') + '\nClassifique a conversa. Retorne action reply APENAS se houver interesse concreto e uma resposta pendente. Se houver recusa, contratação concluída, retorno combinado para outra hora, assunto incerto ou pedido para não contatar, retorne action complete. No campo message informe somente a classificação e no summary uma justificativa. Não converse com o cliente nesta classificação.'}}, env, fetchApi, new Date(), recordUsage);
       if (verdict.action !== 'reply') {
         await rpc('suppress');
         return json({ok:true,suppressed:true});
       }
       replyJob = {...job,agent:{...job.agent,tools:[],prompt:job.agent.prompt + '\n\nREENGAJAMENTO: O cliente ficou sem responder. Esta é a tentativa '+job.followupAttempt+'. Retome apenas o ponto que ficou pendente, em uma mensagem curta e simpática. Não repita toda a oferta, não peça novamente dados já recebidos e não afirme que a contratação foi aprovada ou concluída. Respeite pedidos de retorno e recusas. '+(job.agent.followPrompt || '')}};
     }
-    const result = await generateAttendanceReply(replyJob, env, fetchApi);
+    const result = await generateAttendanceReply(replyJob, env, fetchApi, new Date(), recordUsage);
     if (job.followup && result.action !== 'reply') {
       await rpc('suppress');
       return json({ok:true,suppressed:true});
