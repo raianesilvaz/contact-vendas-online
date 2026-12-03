@@ -2,6 +2,9 @@ name: CONTACT IA checks
 on:
   pull_request:
     paths:
+      - 'worker/attendance-send.js'
+      - 'worker/evolution-health.js'
+      - 'tests/attendance-send.test.js'
       - 'worker/attendance-ai.js'
       - 'tests/attendance-ai.test.js'
       - 'worker/contact-ai-help.js'
@@ -21,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/contact-ai-help.test.js tests/attendance-ai.test.js
+      - run: node --test tests/contact-ai-help.test.js tests/attendance-ai.test.js tests/attendance-send.test.js
       - run: node --check worker/contact-ai-help.js
       - run: node --check public/contact-ai-widget.js
       - run: node --check worker/cloudflare.js
