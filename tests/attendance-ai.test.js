@@ -93,8 +93,8 @@ test('CEP tool cannot turn address lookup into a coverage confirmation',async()=
  assert.equal(toolResult.city,'Birigui');assert.equal(toolResult.confirmsCoverage,false);
 });
 test('transfer function returns customer message and internal summary',async()=>{
- const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido',summary:'Dados recebidos.',message:'A equipe vai continuar.'})}]});
- const result=await generateAttendanceReply(job,env,fetch);assert.equal(result.action,'transfer');assert.equal(result.summary,'Dados recebidos.');assert.ok(result.message.includes('Vou encaminhar seu atendimento'));
+ const fetch=async()=>Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'transfer-1',arguments:JSON.stringify({reason:'pedido_para_analise_de_credito',summary:'Dados recebidos.',message:'Cliente enviou todos os dados para análise de crédito.'})}]});
+ const result=await generateAttendanceReply(job,env,fetch);assert.equal(result.action,'transfer');assert.equal(result.summary,'Dados recebidos.');assert.ok(result.message.includes('Vou encaminhar seu pedido'));assert.ok(!result.message.includes('Cliente enviou'));
 });
 test('server credentials are trimmed before making authenticated requests',async()=>{
  const f=fixture();
