@@ -1,0 +1,27 @@
+const reply=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+export async function openaiHealth(request,env){
+ if(request.method!=='GET')return reply(405,{error:'Método não permitido.'});
+ const authorization=request.headers.get('Authorization');
+ if(!authorization?.match(/^Bearer [^\s]+$/i))return reply(401,{error:'Entre no CONTACT.'});
+ try{
+ const base='https://loemekgsmzijuccekfei.supabase.co';
+ if(String(env.SUPABASE_URL||'').replace(/\/+$/,'')!==base||!env.SUPABASE_PUBLISHABLE_KEY)return reply(503,{error:'Supabase não configurado.'});
+ const headers={authorization,apikey:env.SUPABASE_PUBLISHABLE_KEY};
+ const identity=await fetch(base+'/auth/v1/user',{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!identity.ok)return reply(401,{error:'Sessão não validada.'});
+ const user=await identity.json();
+ if(!user.id)return reply(401,{error:'Sessão inválida.'});
+ const url=new URL(base+'/rest/v1/profiles');
+ url.search=new URLSearchParams({select:'role,active',id:'eq.'+user.id,limit:'1'});
+ const profiles=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!profiles.ok)return reply(503,{error:'Perfil não validado.'});
+ const [profile]=await profiles.json();
+ if(profile?.active!==true||profile.role!=='admin')return reply(403,{error:'Acesso exclusivo do administrador.'});
+ if(!env.OPENAI_API_KEY)return reply(503,{error:'OpenAI não configurada.'});
+ const upstream=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+env.OPENAI_API_KEY},redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(!upstream.ok)return reply(502,{error:'OpenAI retornou HTTP '+upstream.status+'.'});
+ const data=await upstream.json();
+ if(!Array.isArray(data.data))return reply(502,{error:'Resposta inesperada.'});
+ return reply(200,{ok:true,provider:'OpenAI',models:data.data.map(m=>m.id).filter(id=>typeof id==='string').sort()});
+ }catch{return reply(503,{error:'Não foi possível verificar a conexão.'});}
+}
