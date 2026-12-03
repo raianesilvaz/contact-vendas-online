@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
   let recording=null;
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
@@ -57,6 +57,13 @@
           if(error)throw Error('Não foi possível alterar o atendimento.');
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
+          return;
+        }
+        if(action==='history'){
+          if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_history',{p_id:payload.cycleId});
+          if(error)throw Error('Não foi possível consultar o histórico ou acesso não autorizado.');
+          if(!signedOut)reply({value});
           return;
         }
         if(action==='details'||action==='saveDetails'){
