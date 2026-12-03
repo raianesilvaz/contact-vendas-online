@@ -132,7 +132,7 @@ function organizeContactSidebar(role,currentPath){
    });
    section('AUTOMAÇÃO',entries);
   }
-  section('ADMINISTRAÇÃO',[take('geral.html'),take('usuarios.html'),take('configuracoes.html'),take('numeros.html'),take('saude.html')]);
+  section('ADMINISTRAÇÃO',[take('geral.html'),take('numeros.html'),take('usuarios.html'),take('configuracoes.html'),take('saude.html')]);
   // Keep any legacy links visible rather than silently removing a feature.
   const leftovers=original.filter(el=>el.matches('a[href]')&&!used.has(el)&&!el.hidden&&!(el.hasAttribute('data-admin-only')&&!admin));
   if(leftovers.length)section('OUTROS',leftovers);
