@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',newSale:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
   let recording=null;
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
@@ -75,6 +75,13 @@
           sessionStorage.setItem('contact-sale-prefill-once',JSON.stringify({at:Date.now(),data}));
           window.location.assign('index.html');
           return;
+        }
+        if(action==='labels'){
+          if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          if(payload.labelId!==undefined&&(!/^[0-9a-f-]{36}$/i.test(payload.labelId)||typeof payload.apply!=='boolean'))throw Error('Etiqueta inválida.');
+          const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_labels',{p_cycle:payload.cycleId,p_label:payload.labelId||null,p_apply:payload.labelId?payload.apply:null});
+          if(error)throw Error('Não foi possível alterar as etiquetas. Assuma o atendimento ou consulte o administrador.');
+          if(!signedOut)reply({value});return;
         }
         if(action==='details'||action==='saveDetails'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
@@ -146,6 +153,9 @@
         for(const list of Object.values(recentByChat))list.sort((a,b)=>a.at-b.at);
         const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
         if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar a fila de atendimentos.');
+        const {data:labelRows,error:labelError}=await window.supabaseClient.rpc('contact_attendance_label_snapshot');
+        if(labelError)throw Error('Não foi possível carregar as etiquetas.');
+        const labelMap=new Map((labelRows||[]).map(r=>[r.cycle_id,r.labels]));
         const active=queue.map(c=>{
           const jid=c.instance_name+'|'+c.jid;
           const opened=Date.parse(c.opened_at);
@@ -153,7 +163,7 @@
           recentByChat[jid]=recent;
           const previous=conversations.find(m=>m.jid===jid);
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||'',name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
