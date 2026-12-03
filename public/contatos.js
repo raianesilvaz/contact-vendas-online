@@ -202,7 +202,7 @@
     byId('contactRows').innerHTML = matches.slice((page-1)*pageSize,page*pageSize).map(({contact,index,sales,statuses}) => {
       const initials = contact.name.split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase();
       return `<div class="contacts-row" role="button" tabindex="0" data-contact-index="${index}" aria-label="Abrir contato ${safe(contact.title)}">
-        <span class="contacts-person"><span class="avatar" aria-hidden="true">${safe(initials || '#')}</span><span><strong>${safe(contact.title)}</strong>${contact.city ? `<span class="contacts-label contacts-city">${safe(contact.city)}</span>` : ''}</span></span>
+        <span class="contacts-person"><span class="avatar" aria-hidden="true">${safe(initials || '#')}</span><span><strong>${safe(contact.title)}</strong>${contact.city ? `<span class="contacts-label contacts-city">${safe(contact.city)}</span>` : ''}${contact.source==='whatsapp'?'<span class="contacts-label">Origem: WhatsApp</span>':''}</span></span>
         <span><span class="contacts-label">Telefones</span>${contactPhonesCell(contact)}</span>
         <span class="contacts-statuses">
           <span><span class="contacts-label">${contact.lead ? 'Vendas no período' : `Vendas no período · ${sales.length}`}</span><span class="contacts-sale-badges">${contact.lead ? statusBadge('sem_venda') : statuses.map(statusBadge).join('')}</span></span>
@@ -309,7 +309,7 @@
     const customerPhones = new Set(customers.flatMap(contact => contact.phones.map(digits)));
     return leads.filter(lead => !customerPhones.has(lead.phone)).map(lead => {
       const phone = phoneLabel('+' + lead.phone);
-      return { lead:true, name:'', title:phone, city:lead.city, phones:[phone], sellerId:lead.seller_id || '', seller:'', sales:[] };
+      return { lead:true, name:lead.name || '', title:lead.name || phone, city:lead.city, phones:[phone], sellerId:lead.seller_id || '', seller:'', source:lead.source || '', createdAt:lead.first_inbound_at || '', lastInboundAt:lead.last_inbound_at || '', sales:[] };
     });
   }
 
@@ -323,7 +323,7 @@
       const seller = user.profile.role === 'vendedora';
       const [sales, leads, manual] = await Promise.all([
         loadPages('sales', 'id,cpf,customer_name,phone_1,phone_2,status,created_at,full_address,seller_id,operators(name),seller:profiles!sales_seller_id_fkey(full_name)', 'id', seller ? user.id : undefined),
-        loadPages('contact_leads', 'phone,city,seller_id', 'phone'),
+        loadPages('contact_leads', 'phone,city,seller_id,name,source,first_inbound_at,last_inbound_at', 'phone'),
         loadPages('contact_manual', 'id,name,phone,city,seller_id,status,created_by,created_at', 'id', seller ? user.id : undefined)
       ]);
       const customers = organizeSales(sales);
@@ -352,7 +352,7 @@
       if ([...sellerFilter.options].some(option=>option.value===selectedSeller)) sellerFilter.value=selectedSeller;
 
       const manualContacts = manual.map(item => ({lead:true,manual:true,manualId:item.id,createdBy:item.created_by,sellerId:item.seller_id,createdAt:item.created_at || '',name:item.name || '',title:item.name || phoneLabel('+' + item.phone),city:item.city,phones:[phoneLabel('+' + item.phone)],seller:sellerNames.get(item.seller_id) || '',manualStatus:item.status,sales:[]}));
-      contacts = [...customers, ...organizeLeads(leads, customers), ...manualContacts];
+      contacts = [...customers, ...organizeLeads(leads, [...customers,...manualContacts]), ...manualContacts];
       for (const contact of contacts) if (contact.sellerId) contact.seller = sellerNames.get(contact.sellerId) || contact.seller || '';
       const sellerSelect = byId('newContactSeller');
       sellerSelect.replaceChildren(new Option('Selecione a vendedora',''));
