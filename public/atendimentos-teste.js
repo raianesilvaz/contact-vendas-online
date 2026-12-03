@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',newSale:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
   let recording=null;
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
@@ -64,6 +64,16 @@
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_history',{p_id:payload.cycleId});
           if(error)throw Error('Não foi possível consultar o histórico ou acesso não autorizado.');
           if(!signedOut)reply({value});
+          return;
+        }
+        if(action==='newSale'){
+          const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:null});
+          if(error||!value?.editable)throw Error('Assuma o atendimento para cadastrar uma venda.');
+          const fields=['name','cpf','mother','birth','phone','phone2','email','cep','address','number','district','city','state'];
+          const data=Object.fromEntries(fields.map(k=>[k,String(value.data?.[k]||'').slice(0,200)]));
+          if(!data.phone&&typeof payload.phone==='string')data.phone=payload.phone.slice(0,25);
+          sessionStorage.setItem('contact-sale-prefill-once',JSON.stringify({at:Date.now(),data}));
+          window.location.assign('index.html');
           return;
         }
         if(action==='details'||action==='saveDetails'){
