@@ -142,3 +142,14 @@ test('interested follow-up uses pending conversation context and attempt number'
  assert.equal(calls.length,2);assert.ok(calls[1].body.instructions.includes('tentativa 2'));
  assert.equal(f.calls.filter(c=>c.url.includes('/sendText/')).length,1);
 });
+test('records provider usage without sending customer content to the ledger',async()=>{
+ const f=fixture();let measured;
+ const fetch=async(url,options)=>{
+  if(url.includes('openai.com'))return Response.json({id:'resp-usage',model:'gpt-6-luna',status:'completed',usage:{input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:200}},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(answer)}]}]});
+  if(url.includes('/rpc/contact_ai_record_usage')){measured=JSON.parse(options.body);return Response.json(true);}
+  return f.fetch(url,options);
+ };
+ assert.equal((await attendanceAi(request(),env,fetch)).status,200);
+ assert.equal(measured.p_token,token);assert.equal(measured.p_usage.cost_usd,0.000132);
+ assert.equal(JSON.stringify(measured).includes('CEP'),false);
+});
