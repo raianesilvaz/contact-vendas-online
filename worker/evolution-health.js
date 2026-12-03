@@ -29,25 +29,26 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
     if (!user.id) return reply(401,{error:'Sessão inválida.'});
     stage = 'perfil';
     const url = new URL(base+'/rest/v1/profiles');
-    url.search = new URLSearchParams({select:'role,active',id:'eq.'+user.id,limit:'1'});
+    url.search = new URLSearchParams({select:'role,active,attendance_enabled',id:'eq.'+user.id,limit:'1'});
     const profiles = await fetchApi(url.toString(),{headers,redirect:'manual'});
     if (!profiles.ok) return reply(503,{error:'Não foi possível validar o perfil.'});
     const [profile] = await profiles.json();
-    if (profile?.active !== true || profile.role !== 'admin') return reply(403,{error:'Acesso exclusivo do administrador.'});
+    if (profile?.active !== true || (profile.role !== 'admin' && profile.attendance_enabled !== true)) return reply(403,{error:'Acesso exclusivo do administrador.'});
     if (!env.EVOLUTION_API_KEY) return reply(503,{error:'Integração ainda não configurada.'});
     stage = 'Evolution';
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 90000);
     let endpoint='/instance/fetchInstances', method='GET', body;
-    let readHistory=false, requestedJid='';
+    let readHistory=false, requestedJid='', activeCycles=null;
     if(request.method==='POST'){
       if(request.headers.get('Origin')!==new URL(request.url).origin) return reply(403,{error:'Origem inválida.'});
       let input; try{input=await request.json()}catch{return reply(400,{error:'Dados inválidos.'})}
+      if(profile.role!=='admin'&&!['send','image','history'].includes(input.action))return reply(403,{error:'Acesso exclusivo do administrador.'});
       if(input.action==='send')return sendAttendanceMessage(input,env,headers,fetchApi);
       if(input.action==='image'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});const cycle=(await q.json()).find(c=>c.cycle_id===input.cycleId);if(!cycle||!/^.{1,200}$/.test(input.id||''))return reply(403,{error:'Atendimento inválido.'});const upstreamHeaders={apikey:env.EVOLUTION_API_KEY,'Content-Type':'application/json'};const h=await fetchApi('https://contact-evolution.onrender.com/chat/findMessages/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({where:{key:{remoteJid:cycle.jid}},page:1,offset:100}),signal:controller.signal});if(!h.ok)return reply(502,{error:'Histórico indisponível.'});const record=(await h.json())?.messages?.records?.find(x=>String(x.id)===input.id&&x.key?.remoteJid===cycle.jid&&Number(x.messageTimestamp)*1000>=Date.parse(cycle.opened_at)&&(x.message?.imageMessage||x.message?.audioMessage));if(!record)return reply(404,{error:'Imagem indisponível.'});const m=await fetchApi('https://contact-evolution.onrender.com/chat/getBase64FromMediaMessage/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({message:{key:record.key},convertToMp4:false}),signal:controller.signal});if(!m.ok)return reply(502,{error:'Não foi possível recuperar a imagem.'});const v=await m.json();let mime=String(v.mimetype||(record.message.imageMessage||record.message.audioMessage).mimetype).split(';')[0];const b=String(v.base64||'').replace(/^data:(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4));base64,/,'');if(!/^(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4))$/.test(mime)||b.length>2796200||! /^[A-Za-z0-9+/]+={0,2}$/.test(b))return reply(422,{error:'Imagem indisponível ou acima de 2 MB.'});if(record.message.audioMessage){const head=atob(b.slice(0,Math.min(64,b.length)));if(head.startsWith('OggS'))mime='audio/ogg';else if(head.charCodeAt(0)===26&&head.charCodeAt(1)===69&&head.charCodeAt(2)===223&&head.charCodeAt(3)===163)mime='audio/webm';else if(head.slice(4,8)==='ftyp')mime='audio/mp4';else if(head.startsWith('ID3')||(head.charCodeAt(0)===255&&(head.charCodeAt(1)&224)===224))mime='audio/mpeg';else return reply(422,{error:'A Evolution retornou conteúdo sem formato de áudio reconhecido.'});}return reply(200,{data:'data:'+mime+';base64,'+b});}
       const name=typeof input.name==='string'?input.name.trim():'';
       if(!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,59}$/.test(name))return reply(400,{error:'Use um nome de até 60 caracteres, sem acentos.'});
-      if(input.action==='history'){readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
+      if(input.action==='history'){if(profile.role!=='admin'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});activeCycles=(await q.json()).filter(c=>c.instance_name===name);}readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
       else if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
@@ -61,7 +62,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
     if(readHistory){
       const records=data?.messages?.records;
       if(!Array.isArray(records))return reply(502,{error:'Formato de histórico inesperado.'});
-      const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,phone:contactPhone(x.key),name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,mediaType:x.message?.imageMessage?'image':x.message?.audioMessage?'audio':null,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||(x.message?.audioMessage?'[Áudio]':'[Mensagem não textual]')).slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
+      const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)&&(!activeCycles||activeCycles.some(c=>c.jid===x.key.remoteJid&&Number(x.messageTimestamp)*1000>=Date.parse(c.opened_at)))).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,phone:contactPhone(x.key),name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,mediaType:x.message?.imageMessage?'image':x.message?.audioMessage?'audio':null,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||(x.message?.audioMessage?'[Áudio]':'[Mensagem não textual]')).slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
       return reply(200,{ok:true,messages});
     }
     if(request.method==='POST'){
@@ -69,7 +70,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       return reply(200,{ok:true,qr:typeof qr==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(qr)&&qr.length<500000?qr:null});
     }
     if (!Array.isArray(data)) return reply(502,{error:'Resposta inesperada da Evolution.'});
-    return reply(200,{ok:true,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown'),phone:String(x.ownerJid||x.instance?.owner||'').split('@')[0].replace(/[^0-9]/g,'').slice(0,15),profileName:String(x.profileName||'').slice(0,100)})).filter(x=>x.name)});
+    return reply(200,{ok:true,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown'),phone:profile.role!=='admin'?'':String(x.ownerJid||x.instance?.owner||'').split('@')[0].replace(/[^0-9]/g,'').slice(0,15),profileName:String(x.profileName||'').slice(0,100)})).filter(x=>x.name)});
   } catch (error) {
     console.error('Evolution health failure', stage, error?.name, /invalid header/i.test(String(error?.message)) ? 'invalid_header' : /network|fetch|connect/i.test(String(error?.message)) ? 'network' : 'other');
     return reply(503,{error:stage === 'Evolution' ? 'Falha ao consultar a Evolution. '+(error?.name === 'AbortError' ? 'Tempo de espera excedido.' : 'Falha de comunicação.') : 'Falha ao verificar '+stage+' ('+(/invalid header/i.test(String(error?.message)) ? 'cabeçalho inválido' : /network|fetch|connect/i.test(String(error?.message)) ? 'rede' : error?.name === 'TypeError' ? 'TypeError' : 'erro interno')+').'});
