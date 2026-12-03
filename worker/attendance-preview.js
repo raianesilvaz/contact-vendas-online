@@ -1,4 +1,4 @@
-const allowedRoles = new Set(['admin', 'vendedora', 'financeiro']);
+
 
 function reply(message, status) {
   return new Response(message, {
@@ -25,11 +25,11 @@ export async function attendancePreview(request, markup, { url, publishableKey, 
     if (!user.id) return reply('Sua sessão expirou.', 401);
 
     const profileUrl = new URL(`${url}/rest/v1/profiles`);
-    profileUrl.search = new URLSearchParams({ select: 'role,active', id: `eq.${user.id}`, limit: '1' });
+    profileUrl.search = new URLSearchParams({ select: 'role,active,attendance_enabled', id: `eq.${user.id}`, limit: '1' });
     const result = await fetchApi(profileUrl, { headers });
     if (!result.ok) return reply('Não foi possível verificar o perfil.', 503);
     const [profile] = await result.json();
-    if (!profile?.active || !allowedRoles.has(profile.role)) return reply('Seu perfil não tem acesso a esta prévia.', 403);
+    if (!profile?.active || (profile.role!=='admin'&&profile.attendance_enabled!==true)) return reply('Seu perfil não tem acesso a esta prévia.', 403);
     return reply(markup, 200);
   } catch {
     return reply('Não foi possível verificar o acesso. Tente novamente.', 503);
