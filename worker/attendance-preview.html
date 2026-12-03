@@ -296,8 +296,22 @@ function renderChat() {
  <form class="composer" id="composer" ${canSend?'':'hidden'}><div class="compose-line"><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose" ${canSend?'hidden':''}><span>Assuma esta conversa para enviar mensagens ao cliente.</span></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
- <dl class="details-channel"><dt>Canal</dt><dd>WhatsApp</dd><dt>Responsável</dt><dd>${escapeHtml(ownerLabel(person))}</dd><dt>Número conectado</dt><dd>${escapeHtml(person.jid.split('|')[0])}</dd></dl><div class="contact-fields"><label>Etiquetas<button class="btn" disabled>+ Etiqueta</button></label><h3 style="font-size:13px;margin:4px 0 0">Informações do cliente</h3><label>Nome completo<input disabled value="${escapeHtml(nameFor(person))}"></label><label>CPF<input disabled placeholder="Não informado"></label><label>Telefone<input disabled value="${escapeHtml(phoneFor(person))}"></label><label>CEP<input disabled placeholder="Não informado"></label><label>Cidade<input disabled placeholder="Não informada"></label><label>Endereço<input disabled placeholder="Não informado"></label><label>Origem<input disabled placeholder="Não informada"></label><label>Plano de interesse<input disabled placeholder="Não informado"></label><label>Observações internas<textarea disabled rows="3" placeholder="Não disponível nesta etapa"></textarea></label><button class="btn primary" disabled>Salvar contato</button><button class="btn" disabled>Histórico de atendimentos</button><button class="btn" disabled>Cadastrar venda</button><p class="pilot-hint">Ficha em preparação: nome, telefone e responsável refletem a conversa atual. Edição e salvamento ainda não integrados.</p></div>`;
+ <dl class="details-channel"><dt>Canal</dt><dd>WhatsApp</dd><dt>Responsável</dt><dd>${escapeHtml(ownerLabel(person))}</dd><dt>Número conectado</dt><dd>${escapeHtml(person.jid.split('|')[0])}</dd></dl><div class="contact-fields"><label>Etiquetas<button class="btn" disabled>+ Etiqueta</button></label><h3 style="font-size:13px;margin:4px 0 0">Informações do cliente</h3>${[['name','Nome completo',nameFor(person)],['cpf','CPF',''],['birth','Data de nascimento',''],['phone','Telefone',phoneFor(person)],['cep','CEP',''],['city','Cidade',''],['address','Endereço',''],['district','Bairro',''],['origin','Origem',''],['plan','Plano de interesse',''],['due','Vencimento','']].map(([key,label,value])=>'<label>'+label+'<input disabled data-contact-field="'+key+'" maxlength="200" value="'+escapeHtml(value)+'"></label>').join('')}<label>Observações internas<textarea disabled data-contact-field="notes" maxlength="2000" rows="3"></textarea></label><button class="btn primary" id="save-contact" disabled>Salvar contato</button><button class="btn" disabled>Histórico de atendimentos</button><button class="btn" disabled>Cadastrar venda</button><p class="pilot-hint">Carregando ficha...</p></div>`;
  renderIdentity();
+ const fields=Array.from(details.querySelectorAll('[data-contact-field]'));
+ const saveContact=$('save-contact'), hint=details.querySelector('.pilot-hint');
+ request('details',{cycleId:person.cycleId}).then(result=>{
+  if(!saveContact.isConnected)return;
+  for(const field of fields){const key=field.dataset.contactField;if(Object.hasOwn(result.data||{},key))field.value=result.data[key];field.disabled=!result.editable;}
+  saveContact.disabled=!result.editable;
+  hint.textContent=result.editable?'Edite os dados e clique em Salvar contato.':'Somente o administrador ou a responsável pode editar.';
+  saveContact.onclick=async()=>{
+   saveContact.disabled=true;
+   try{await request('saveDetails',{cycleId:person.cycleId,data:Object.fromEntries(fields.map(field=>[field.dataset.contactField,field.value]))});if(saveContact.isConnected)hint.textContent='Contato salvo com sucesso.';}
+   catch(error){if(saveContact.isConnected)hint.textContent=error.message;}
+   finally{if(saveContact.isConnected)saveContact.disabled=false;}
+  };
+ }).catch(()=>{if(saveContact.isConnected)hint.textContent='Não foi possível carregar a ficha.';});
  $('claim').onclick=async()=>{
   const button=$('claim');button.disabled=true;
   try{
