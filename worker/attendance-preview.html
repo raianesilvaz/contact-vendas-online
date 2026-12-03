@@ -135,11 +135,11 @@
 .label-picker .label-option input{width:16px;height:16px;flex:0 0 16px;margin:0;padding:0;accent-color:var(--teal)}
 .label-picker .label-option>span{min-width:0}
 .label-picker .channel-tag{display:inline-block;max-width:100%;padding:4px 8px;border:1px solid;border-radius:6px;font-size:12px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
-/* Rounded contact labels share the same shape in every attendance surface. */
-.thread .contact-label,.header-tags .contact-label,#contact-labels .contact-label,.label-picker .contact-label{display:inline-flex;align-items:center;justify-content:center;max-width:100%;min-height:21px;padding:3px 9px;border:1px solid;border-radius:999px;font-size:10px;font-weight:700;line-height:1.35;vertical-align:middle;white-space:normal;overflow-wrap:anywhere;letter-spacing:.01em}
-#contact-labels{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-#contact-labels .contact-label,.label-picker .contact-label{min-height:25px;padding:4px 11px;font-size:11px}
-.header-label-add{border-radius:999px;padding:3px 8px;min-height:21px}
+/* Every attendance badge uses the same pill geometry and alignment. */
+.thread .channel-tag,.header-tags .channel-tag,#contact-labels .channel-tag,.label-picker .channel-tag,.header-label-add{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;max-width:100%;height:22px;min-height:22px;margin:0;padding:3px 8px;border-width:1px;border-style:solid;border-radius:999px;font-size:10px;font-weight:700;line-height:14px;letter-spacing:normal;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-tags,.header-tags,#contact-labels{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.thread-tags{margin-top:4px}
+.header-label-add{border-style:dashed}
 </style>
 </head>
 <body>
@@ -271,7 +271,7 @@ function renderList() {
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
-  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span> ${ageMarkup(person)} ${labelMarkup(person)}</span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
+  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="thread-tags"><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span><span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span>${ageMarkup(person)}${labelMarkup(person)}</span></span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Nenhum atendimento na fila':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
