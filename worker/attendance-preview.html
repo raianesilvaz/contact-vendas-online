@@ -220,7 +220,7 @@ function clearChat() {
  detailsOpen=!compact.matches;
  $('board').classList.remove('active-thread');
 }
-let activeQueue='all';
+let activeQueue='mine';
 let recentByChat={};
 const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?(p.aiFinished?'Aguardando atendente':'Agente IA'):'Aguardando';
 function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max(0,Math.floor((Date.now()-at)/60000)),h=Math.floor(m/60),d=Math.floor(h/24);return {label:d?d+'d '+h%24+'h':h?h+'h '+m%60+'min':m+'min',tone:m>=1440?'old':m>=120?'hot':m>=30?'warm':''};}
