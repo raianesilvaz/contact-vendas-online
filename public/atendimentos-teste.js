@@ -13,7 +13,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST'};
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -53,6 +53,13 @@
           if(error)throw Error('Não foi possível alterar o atendimento.');
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
+          return;
+        }
+        if(action==='details'||action==='saveDetails'){
+          if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:action==='saveDetails'?payload.data:null});
+          if(error)throw Error('Não foi possível acessar ou salvar a ficha.');
+          if(!signedOut)reply({value});
           return;
         }
         const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
