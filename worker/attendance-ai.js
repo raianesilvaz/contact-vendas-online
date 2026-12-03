@@ -42,8 +42,8 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
     'Valida os dígitos verificadores do CPF informado. Não consulta situação de crédito.', {cpf: string}, ['cpf']));
   if (config.tools?.includes('Consultar CEP')) tools.push(functionTool('consultar_cep',
     'Consulta endereço do CEP. O resultado não confirma cobertura de internet.', {cep: string}, ['cep']));
-  if (!job.followup) tools.push(functionTool('transfer_to_human', 'Encaminha o atendimento para a equipe e registra um resumo interno.',
-    {reason: string, summary: string, message: string}, ['reason', 'summary', 'message']));
+  if (!job.followup) tools.push(functionTool('transfer_to_human', 'Encaminha o atendimento para a equipe e registra um resumo interno. Para pedido completo use reason pedido_para_analise_de_credito e preencha details exclusivamente com dados fornecidos pelo cliente ou endereço consultado; use string vazia para desconhecidos. Não invente dados. Use birth DD/MM/AAAA, due dia, autoDebit Sim ou Não. Para outras transferências deixe details vazio em todos os campos.',
+    {reason: string, summary: string, message: string, details: {type:'object',properties:Object.fromEntries(["name","cpf","birth","mother","email","phone","phone2","cep","city","address","number","district","state","plan","due","autoDebit"].map(k=>[k,string])),required:["name","cpf","birth","mother","email","phone","phone2","cep","city","address","number","district","state","plan","due","autoDebit"],additionalProperties:false}}, ['reason', 'summary', 'message','details']));
   const request = {
     model: config.model || env.CONTACT_AI_MODEL || 'gpt-4.1-mini', store: false,
     max_output_tokens: clamp(config.tokens, 600, 300, 4000), tools,
@@ -96,7 +96,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
         if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > 8000 ||
             typeof args.summary !== 'string' || !args.summary.trim() || args.summary.length > 10000) throw Error('invalid_transfer');
         const message = handoffMessage(config, args.reason, now);
-        return {action: 'transfer', message: config.sign && config.name ? `*${String(config.name).slice(0,100)}*\n${message}` : message, summary: args.summary};
+        return {action: 'transfer', message: config.sign && config.name ? `*${String(config.name).slice(0,100)}*\n${message}` : message, summary: args.summary, reason: args.reason, details: args.reason==='pedido_para_analise_de_credito' && validCpf(args.details?.cpf) && ['name','birth','mother','email','phone2','cep','number','city','plan','due','autoDebit'].every(k=>typeof args.details?.[k]==='string' && args.details[k].trim()) ? args.details : null};
       }
       if (call.name === 'validar_cpf' && config.tools?.includes('Validar CPF')) {
         result = {valid: validCpf(args.cpf), note: 'Validação matemática. Não confirma identidade nem crédito.'};
