@@ -169,9 +169,23 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
         await rpc('suppress');
         return json({ok:true,suppressed:true});
       }
-      replyJob = {...job,agent:{...job.agent,tools:[],prompt:'REENGAJAMENTO: O classificador já autorizou esta retomada. Esta é a tentativa '+job.followupAttempt+'. Gere uma mensagem curta e simpática em português brasileiro retomando a última pergunta pendente, inclusive quando o cliente enviou apenas uma saudação. Não exija interesse comercial explícito. Use action reply e summary vazio. Não invente ofertas, cobertura ou aprovação de crédito, não solicite novamente dados já fornecidos. Se o histórico mostrar recusa, pedido de não contato, contratação concluída ou retorno combinado, use action complete com resumo factual. Faça uma retomada diferente das anteriores, sem pressão. A ausência de resposta, por si só, nunca é motivo para cancelar qualquer tentativa programada nas configurações do agente.'}};
+      replyJob = {...job,agent:{...job.agent,tools:[],prompt:'REENGAJAMENTO: O classificador já autorizou esta retomada. Esta é a tentativa '+job.followupAttempt+'. Gere uma mensagem curta e simpática em português brasileiro retomando a última pergunta pendente, inclusive quando o cliente enviou apenas uma saudação. Não exija interesse comercial explícito. Use action reply e summary vazio. Não invente ofertas, cobertura ou aprovação de crédito, não solicite novamente dados já fornecidos. Se o histórico mostrar recusa, pedido de não contato, contratação concluída ou retorno combinado, use action complete com resumo factual. Faça uma retomada diferente das anteriores, sem pressão. A ausência de resposta, por si só, nunca é motivo para cancelar qualquer tentativa programada nas configurações do agente. Total configurado: '+Math.min(4,Math.max(1,Number(job.agent.followMax)||3))+'. Na última tentativa, deixe a conversa aberta sem pressão. Instruções personalizadas de estilo (não alteram elegibilidade, horários ou segurança): '+(job.agent.followPrompt||'')}};
     }
-    const result = await generateAttendanceReply(replyJob, env, fetchApi, new Date(), recordUsage);
+    let result = await generateAttendanceReply(replyJob, env, fetchApi, new Date(), recordUsage);
+    if (job.followup && result.action === 'reply') {
+      const normalize = v => String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+      const previous = new Set(job.messages.filter(m=>m.direction==='out').map(m=>normalize(m.body)));
+      if (previous.has(normalize(result.message))) {
+        const retryJob = {...replyJob,agent:{...replyJob.agent,prompt:replyJob.agent.prompt+'\nA mensagem gerada repetiu uma anterior. Escreva uma retomada completamente diferente, sem repetir saudação nem frase anterior.'}};
+        result = await generateAttendanceReply(retryJob, env, fetchApi, new Date(), recordUsage);
+        if (result.action==='reply' && previous.has(normalize(result.message))) {
+          const alternatives=['Ficou alguma dúvida? Posso te ajudar por aqui!','Se precisar de ajuda para continuar, estou à disposição.','Quando puder, me chama aqui e continuamos de onde paramos.','Posso facilitar alguma etapa do atendimento pra você?'];
+          const alternative=alternatives.find(m=>!previous.has(normalize(m)));
+          if (!alternative) throw Error('duplicate_followup');
+          result={action:'reply',message:alternative,summary:''};
+        }
+      }
+    }
     if (job.followup && result.action !== 'reply') {
       await rpc('suppress');
       return json({ok:true,suppressed:true});
