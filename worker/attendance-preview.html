@@ -112,6 +112,7 @@
 .sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}.owner-tag.human{background:#e1edff;color:#23549a;border-color:#b5cef2}.owner-tag.waiting{background:#fff2d2;color:#805500;border-color:#e8d39c}.owner-tag.ai{background:#eee5fc;color:#65419a;border-color:#d4c2ef}.owner-tag{white-space:normal;overflow-wrap:anywhere}
 .bubble.internal-note{background:#fff8e8;border:1px solid #efdfb3;align-self:center;max-width:92%;color:#59471f}.internal-note strong{font-size:12px}.internal-note p{white-space:pre-wrap}
 .age-tag{white-space:nowrap;font-variant-numeric:tabular-nums;background:#e3f5ea;color:#17633d;border-color:#b9dfc8}.age-tag.warm{background:#fff3d6;color:#805500;border-color:#e8d39c}.age-tag.hot{background:#ffe8d8;color:#9a430d;border-color:#efc4a6}.age-tag.old{background:#fde7e7;color:#a12626;border-color:#efb9b9}
+.header-tags{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px}.header-tags .channel-tag,.header-label-add{font-size:10px;line-height:1.3;border:1px solid #a9cbc5;border-radius:4px;padding:2px 5px;background:#e1efed;color:#075e5d;white-space:nowrap}.header-tags .owner-tag.waiting{background:#fff3d6;color:#805500;border-color:#e8d39c}.header-tags .owner-tag.ai{background:#eee7fa;color:#654499;border-color:#d4c5ee}.header-tags .age-tag{background:#e3f5ea;color:#17633d}.header-tags .age-tag.warm{background:#fff3d6;color:#805500}.header-tags .age-tag.hot{background:#ffe8d8;color:#9a430d}.header-tags .age-tag.old{background:#fde7e7;color:#a12626}.header-label-add{background:transparent;color:inherit;border-style:dashed;opacity:.7}.chat-id{min-width:0}.chat-top{min-height:76px}
 </style>
 </head>
 <body>
@@ -275,11 +276,12 @@ function closeDetails() {
  renderDetailsVisibility();
  $('show-info').focus();
 }
+function headerTags(p){return '<div class="header-tags"><span class="channel-tag owner-tag '+ownerClass(p)+'">'+escapeHtml(ownerLabel(p))+'</span><span class="channel-tag">'+escapeHtml(p.jid.split('|')[0])+'</span>'+ageMarkup(p)+'<button type="button" class="header-label-add" disabled title="Etiquetas personalizadas ainda não disponíveis">+ Etiqueta</button></div>';}
 function renderIdentity() {
  const name=escapeHtml(nameFor(selected)), phone=displayPhone(selected);
  const phoneMarkup=phone&&name===phone?'':`<p class="contact-phone${phone?'':' unavailable'}">${icon('phone')}${escapeHtml(phone || 'Telefone não disponível')}</p>`;
  $('chat-avatar').innerHTML=avatar(selected);
- $('chat-identity').innerHTML=`<h2>${name}</h2>${phoneMarkup}`;
+ $('chat-identity').innerHTML=`<h2>${name}</h2>${phoneMarkup}${headerTags(selected)}`;
  $('contact-identity').innerHTML=`${avatar(selected)}<strong>${name}</strong>${phoneMarkup}`;
 }
 function renderChat() {
