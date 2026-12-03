@@ -289,3 +289,30 @@ form.addEventListener('submit', async (event) => {
 document.querySelector('#clearButton').addEventListener('click', () => { if (pendingAttachmentSaleId) { window.location.href = 'vendas.html'; return; } if (confirm('Deseja limpar todos os campos preenchidos?')) { form.reset(); window.saleAttachments?.reset(); syncPricingMode(); cpfError.textContent = defaultCpfError; cpfExistingHint.hidden = true; ++cpfLookupSequence; form.querySelectorAll('.invalid').forEach((element) => element.classList.remove('invalid')); } });
 document.querySelector('#menuButton').addEventListener('click', () => document.querySelector('#sidebar').classList.toggle('open'));
 loadOperators();
+
+ // One-time customer handoff from attendance; never restore on reload.
+ (() => {
+   const key='contact-sale-prefill-once';
+   let raw;
+   try { raw=sessionStorage.getItem(key);sessionStorage.removeItem(key); } catch { return; }
+   if(!raw)return;
+   try {
+     const nav=performance.getEntriesByType('navigation')[0];
+     if(nav&&nav.type!=='navigate')return;
+     const {at,data}=JSON.parse(raw);
+     if(!data||!Number.isFinite(at)||Date.now()-at>60000||Date.now()<at)return;
+     const map={name:'nome',cpf:'cpf',mother:'mae',birth:'nascimento',phone:'telefone1',phone2:'telefone2',email:'email',cep:'address_cep',address:'address_street',number:'address_number',district:'address_district',city:'address_city',state:'address_state'};
+     for(const [key,name] of Object.entries(map)){
+       const el=form.elements[name];if(!el||typeof data[key]!=='string'||!data[key])continue;
+       let v=data[key];
+       if(key==='cpf')v=maskCpf(v);
+       if(key==='phone'||key==='phone2'){let d=digits(v);if(d.length===13&&d.startsWith('55'))d=d.slice(2);v=maskPhone(d);}
+       if(key==='birth'&&/^\d{4}-\d{2}-\d{2}$/.test(v))v=v.split('-').reverse().join('/');
+       if(key==='cep')v=digits(v).slice(0,8).replace(/^(\d{5})(\d)/,'$1-$2');
+       if(key==='state')v=v.trim().toUpperCase();
+       el.value=v;
+     }
+     window.addEventListener('pagehide',()=>{form.reset();},{once:true});
+     showToast('Dados importados','Confira os dados do cliente e selecione o plano manualmente.');
+   } catch { /* Invalid or expired handoff is discarded. */ }
+ })();
