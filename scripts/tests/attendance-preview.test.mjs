@@ -30,14 +30,16 @@ test('an anonymous or expired session cannot load the demo markup', async () => 
   assert.equal(expired.status, 401);
 });
 
-test('the demo is restricted to active administrators, sellers and finance profiles', async () => {
+test('the demo is restricted to active administrators and profiles with attendance permission', async () => {
   for (const role of ['admin', 'vendedora', 'financeiro', 'parceiro', 'supervisora']) {
     for (const active of [true, false]) {
-      const allowed = active && ['admin', 'vendedora', 'financeiro'].includes(role);
-      const response = await attendancePreview(request('fixture-token'), markup, { ...config, fetchApi: authFixture({ role, active }) });
-      assert.equal(response.status, allowed ? 200 : 403, `${role}, active=${active}`);
+      for (const attendance_enabled of [true, false, undefined]) {
+      const allowed = active && (role === 'admin' || attendance_enabled === true);
+      const response = await attendancePreview(request('fixture-token'), markup, { ...config, fetchApi: authFixture({ role, active, attendance_enabled }) });
+      assert.equal(response.status, allowed ? 200 : 403, `${role}, active=${active}, attendance_enabled=${attendance_enabled}`);
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.equal((await response.text()) === markup, allowed);
+      }
     }
   }
 });
