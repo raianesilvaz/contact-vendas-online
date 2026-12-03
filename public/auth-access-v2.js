@@ -120,7 +120,7 @@ function organizeContactSidebar(role,currentPath){
   section('DESEMPENHO',[...panel,...ranking,take('comissao.html')]);
   section('OPERAÇÃO',[take('cobertura.html'),take('contatos.html'),take('tarefas.html'),take('chips.html'),take('instalacoes.html'),take('bko.html'),take('financeiro.html')]);
   if(admin){
-   const automationItems=[['bot','Agentes de IA'],['coins','Créditos de IA'],['book','Conhecimento e ferramentas'],['flow','Gatilhos e fluxos'],['bolt','Respostas e etiquetas']];
+   const automationItems=[['bot','Agentes de IA'],['coins','Créditos de IA'],['book','Conhecimento e ferramentas'],['bolt','Respostas e etiquetas']];
    const symbols={bot:'♙',coins:'◉',book:'▤',flow:'⌘',bolt:'ϟ'};
    const entries=automationItems.map(([icon,label])=>{
     const item=document.createElement('a');item.className='nav-item';item.setAttribute('data-admin-only','');item.setAttribute('aria-disabled','true');item.title=label+' — BETA, em desenvolvimento';
@@ -128,7 +128,7 @@ function organizeContactSidebar(role,currentPath){
     const glyph=document.createElement('span');glyph.setAttribute('aria-hidden','true');glyph.textContent=symbols[icon];
     const name=document.createElement('span');name.textContent=label;name.style.minWidth='0';name.style.overflow='hidden';name.style.textOverflow='ellipsis';name.style.whiteSpace='nowrap';
     const beta=document.createElement('small');beta.textContent='BETA';beta.style.cssText='font-size:9px;font-weight:700;color:#f9d78b;background:#795b263b;border:1px solid #b18b4a66;border-radius:4px;padding:2px 4px;margin-left:auto;flex-shrink:0';
-    if(icon==='bot'||icon==='coins'){item.href=icon==='bot'?'agentes-ia.html':'creditos-ia.html';item.removeAttribute('aria-disabled');item.style.cursor='';item.title=label;if(currentPath===item.getAttribute('href')||currentPath+'.html'===item.getAttribute('href')){item.classList.add('active');item.setAttribute('aria-current','page');}item.append(glyph,name);}else item.append(glyph,name,beta);return item;
+    if(icon==='bot'||icon==='coins'||icon==='bolt'){item.href=icon==='bot'?'agentes-ia.html':icon==='coins'?'creditos-ia.html':'respostas-etiquetas.html';item.removeAttribute('aria-disabled');item.style.cursor='';item.title=label;if(currentPath===item.getAttribute('href')||currentPath+'.html'===item.getAttribute('href')){item.classList.add('active');item.setAttribute('aria-current','page');}item.append(glyph,name);}else item.append(glyph,name,beta);return item;
    });
    section('AUTOMAÇÃO',entries);
   }
