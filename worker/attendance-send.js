@@ -5,9 +5,11 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function sendAttendanceMessage(input, env, headers, fetchApi = fetch) {
   const media = input.media;
   const isImage = media?.type === 'image';
-  if (media && (!isImage || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data || '') || media.data.length > 2796200)) return reply(400,{error:'Imagem inválida ou maior que 2 MB.'});
+  const isAudio=media?.type==='audio';
+  if(isAudio && (!/^data:audio\/(ogg|webm|mp4);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data||'')||media.data.length>2796200))return reply(400,{error:'Áudio inválido ou maior que 2 MB.'});
+  if (media && !isAudio && (!isImage || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data || '') || media.data.length > 2796200)) return reply(400,{error:'Imagem inválida ou maior que 2 MB.'});
   const message = typeof input.message === 'string' ? input.message.trim() : '';
-  const reservationMessage = isImage ? '[Imagem] '+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(media.data)))).map(x=>x.toString(16).padStart(2,'0')).join('') : message;
+  const reservationMessage = (isImage||isAudio) ? (isAudio?'[Áudio] ':'[Imagem] ')+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(media.data)))).map(x=>x.toString(16).padStart(2,'0')).join('') : message;
   if (!uuid.test(input.cycleId || '') || !uuid.test(input.requestId || '') || !reservationMessage || message.length > 2000) {
     return reply(400, {error:'Informe uma mensagem de até 2.000 caracteres e um atendimento válido.'});
   }
@@ -32,9 +34,9 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
     let saved = job;
     if (job.shouldSend) {
       started = true;
-      const upstream = await fetchApi(`https://contact-evolution.onrender.com/message/${isImage?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
+      const upstream = await fetchApi(`https://contact-evolution.onrender.com/message/${isAudio?'sendWhatsAppAudio':isImage?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
         method:'POST', headers:{apikey:env.EVOLUTION_API_KEY.trim(),'Content-Type':'application/json'},
-        redirect:'manual',signal:controller.signal,body:JSON.stringify(isImage?{number:job.jid,mediatype:'image',mimetype:media.data.slice(5,media.data.indexOf(';')),media:media.data.split(',')[1],caption:message,fileName:'imagem.'+(media.data.startsWith('data:image/jpeg')?'jpg':media.data.slice(11,media.data.indexOf(';')))}:{number:job.jid,text:message,linkPreview:false})
+        redirect:'manual',signal:controller.signal,body:JSON.stringify(isAudio?{number:job.jid,audio:media.data.split(',')[1],encoding:true}:isImage?{number:job.jid,mediatype:'image',mimetype:media.data.slice(5,media.data.indexOf(';')),media:media.data.split(',')[1],caption:message,fileName:'imagem.'+(media.data.startsWith('data:image/jpeg')?'jpg':media.data.slice(11,media.data.indexOf(';')))}:{number:job.jid,text:message,linkPreview:false})
       });
       if (!upstream.ok) throw Error('send');
       const result = await upstream.json();
@@ -43,7 +45,7 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
       saved = await rpc('sent', receipt);
       if (!saved?.ok) throw Error('receipt');
     }
-    return reply(200, {ok:true,id:saved.receipt,jid:job.instance+'|'+job.jid,body:isImage?'[Imagem] '+message:message,direction:'out',at:saved.at});
+    return reply(200, {ok:true,id:saved.receipt,jid:job.instance+'|'+job.jid,body:isAudio?'[Áudio]':isImage?'[Imagem] '+message:message,mediaType:isAudio?'audio':isImage?'image':null,direction:'out',at:saved.at});
   } catch {
     if (started) {
       // Recording the known receipt is safe to retry. The WhatsApp send is never replayed.
