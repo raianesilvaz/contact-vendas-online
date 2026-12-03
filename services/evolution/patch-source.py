@@ -50,3 +50,5 @@ print('CONTACT history extension patched successfully')
 change(service,"          messagesRaw.push(this.prepareMessage(m));", "          messagesRepository.add(m.key.id);\n          messagesRaw.push({...this.prepareMessage(m),id:ContactHistory.messageId(this.instanceId,m.key)});")
 change(service,"          chatwootImport.getRepositoryMessagesCache(instance) ??", "          null ??")
 change(service,"          const messageRaw = this.prepareMessage(received);", "          if (received.key?.id && await this.prismaRepository.message.findFirst({where:{instanceId:this.instanceId,key:{path:['id'],equals:received.key.id}},select:{id:true}})) continue;\n          const messageRaw = this.prepareMessage(received);")
+
+change(service,"    if (connection === 'close') {", "    if (connection === 'close') {\n      this.contactHistoryCoordinator = null;")
