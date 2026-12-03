@@ -111,6 +111,7 @@
 @media(max-width:610px){.board,.board.with-details{display:block}.chat-top{height:auto;min-height:60px}.chat-actions{width:100%}}
 .sync-state{gap:12px}.sync-spinner{display:block;width:26px;height:26px;border:3px solid #c5d9d8;border-top-color:#007b7e;border-radius:50%;animation:contact-spin .8s linear infinite}@keyframes contact-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sync-spinner{animation:none}}.owner-tag.human{background:#e1edff;color:#23549a;border-color:#b5cef2}.owner-tag.waiting{background:#fff2d2;color:#805500;border-color:#e8d39c}.owner-tag.ai{background:#eee5fc;color:#65419a;border-color:#d4c2ef}.owner-tag{white-space:normal;overflow-wrap:anywhere}
 .bubble.internal-note{background:#fff8e8;border:1px solid #efdfb3;align-self:center;max-width:92%;color:#59471f}.internal-note strong{font-size:12px}.internal-note p{white-space:pre-wrap}
+.age-tag{white-space:nowrap;font-variant-numeric:tabular-nums;background:#e3f5ea;color:#17633d;border-color:#b9dfc8}.age-tag.warm{background:#fff3d6;color:#805500;border-color:#e8d39c}.age-tag.hot{background:#ffe8d8;color:#9a430d;border-color:#efc4a6}.age-tag.old{background:#fde7e7;color:#a12626;border-color:#efb9b9}
 </style>
 </head>
 <body>
@@ -222,6 +223,9 @@ function clearChat() {
 let activeQueue='all';
 let recentByChat={};
 const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?(p.aiFinished?'Aguardando atendente':'Agente IA'):'Aguardando';
+function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max(0,Math.floor((Date.now()-at)/60000)),h=Math.floor(m/60),d=Math.floor(h/24);return {label:d?d+'d '+h%24+'h':h?h+'h '+m%60+'min':m+'min',tone:m>=1440?'old':m>=120?'hot':m>=30?'warm':''};}
+function ageMarkup(p){const a=ageInfo(p.openedAt);return a?'<span class="channel-tag age-tag '+a.tone+'" data-opened-at="'+p.openedAt+'" title="Tempo desde a abertura deste atendimento">◷ '+a.label+'</span>':'';}
+function updateAges(){document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
 const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'?'ai':'waiting';
 function renderList() {
  const mine=threads.filter(p=>p.mine===true), ai=threads.filter(p=>p.cycleStatus==='ai');
@@ -237,7 +241,7 @@ function renderList() {
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
-  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span></span><span class="thread-time">${time(person.at)}</span></button>`
+  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="channel-tag">${escapeHtml(person.jid.split('|')[0])}</span> <span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span> ${ageMarkup(person)}</span><span class="thread-time">${time(person.at)}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Fila ainda não integrada':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function renderMessages() {
@@ -447,7 +451,7 @@ document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>b
 $('connection').hidden=true;$('new-conversation').hidden=true;
 const pilotStyle=document.createElement('style');pilotStyle.textContent='#connection,#new-conversation{display:none!important}';document.head.append(pilotStyle);
 renderConnection();renderList();renderChat();refresh();
-setInterval(()=>{if(!document.hidden)refresh();},5000);
+setInterval(()=>{if(!document.hidden){updateAges();refresh();}},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
 </script>
 </body>
