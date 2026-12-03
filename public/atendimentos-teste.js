@@ -5,6 +5,7 @@
   const preview = document.getElementById('preview');
   let signedOut = false;
   const showLogin = () => {
+    cancelRecording();
     signedOut = true;
     preview.hidden = true;
     preview.removeAttribute('srcdoc');
@@ -13,7 +14,10 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST',image:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',details:'POST',saveDetails:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  let recording=null;
+  function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
+  window.addEventListener('pagehide',cancelRecording);
   const session = () => window.supabaseClient.auth.getSession();
 
   try {
@@ -61,6 +65,31 @@
           if(error)throw Error('Não foi possível acessar ou salvar a ficha.');
           if(!signedOut)reply({value});
           return;
+        }
+        if(action==='recordStart'){
+          if(recording)throw Error('Já existe uma gravação.');
+          const rec={cycleId:payload?.cycleId};recording=rec;
+          try{
+            const {data:q,error}=await window.supabaseClient.rpc('contact_attendance_queue_v3');
+            if(error||!q?.some(c=>c.cycle_id===rec.cycleId&&c.mine&&c.status==='human'))throw Error('Assuma o atendimento.');
+            const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+            if(recording!==rec){stream.getTracks().forEach(t=>t.stop());throw Error('Gravação cancelada.');}
+            rec.stream=stream;
+            const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
+            if(!mime)throw Error('Navegador incompatível.');
+            const recorder=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:32000});rec.recorder=recorder;
+            const chunks=[];rec.done=new Promise(resolve=>{recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());resolve(new Blob(chunks,{type:mime.split(';')[0]}));};});
+            recorder.start();rec.timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},300000);
+            reply({value:{ok:true}});return;
+          }catch(e){if(recording===rec)cancelRecording();throw e;}
+        }
+        if(action==='recordCancel'){cancelRecording();reply({value:{ok:true}});return;}
+        if(action==='recordStop'){
+          const rec=recording;if(!rec||rec.cycleId!==payload?.cycleId||!rec.recorder)throw Error('Gravação indisponível.');
+          clearTimeout(rec.timer);if(rec.recorder.state==='recording')rec.recorder.stop();
+          const blob=await rec.done;recording=null;if(!blob.size||blob.size>2097152)throw Error('Áudio vazio ou maior que 2 MB.');
+          const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
+          reply({value:{data}});return;
         }
         const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
         const call=async body=>{
