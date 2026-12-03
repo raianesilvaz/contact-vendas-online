@@ -310,6 +310,7 @@ function renderIdentity() {
  $('chat-avatar').innerHTML=avatar(selected);
  $('chat-identity').innerHTML=`<h2>${name}</h2>${phoneMarkup}${headerTags(selected)}`;
  $('contact-identity').innerHTML=`${avatar(selected)}<strong>${name}</strong>${phoneMarkup}`;
+ bindLabelButtons();
 }
 function renderChat() {
  const panel=$('conversation'),details=$('details');
