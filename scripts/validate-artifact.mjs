@@ -21,4 +21,5 @@ for (const match of html.matchAll(/(?:src|href)="([^"?#]+)(?:[?#][^"]*)?"/g)) {
   if (/^(?:https?:|data:|#|\/)/.test(path)) continue;
   assert.ok(statSync(new URL('public/' + path, root)).isFile(), `Missing asset: ${path}`);
 }
+execFileSync(process.execPath, [new URL('scripts/tests/sidebar-compact.test.cjs', root).pathname], {stdio:'inherit'});
 console.log('Validated Worker configuration, syntax, collections assets and FPD entry.');
