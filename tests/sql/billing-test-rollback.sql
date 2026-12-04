@@ -1,7 +1,7 @@
 begin;
 set local statement_timeout='15s';
 do $test$
-declare actor uuid; a uuid; iid text; rid uuid:=gen_random_uuid(); token text:=repeat('e',64); r jsonb; cid uuid; running boolean; phone text:='5511999990000';
+declare actor uuid; a uuid; iid text; rid uuid:=gen_random_uuid(); token text:=repeat('e',64); r jsonb; cid uuid; msg_id text:='ROLLBACK_REPLY_'||gen_random_uuid()::text; out_id text:='ROLLBACK_OUT_'||gen_random_uuid()::text; running boolean; phone text:='5511999990000';
 begin
  select id into strict actor from public.profiles where active and role='admin' order by id limit 1;
  select id into strict a from public.contact_ai_agents where deleted_at is null and config->>'category'='Cobrança' order by id limit 1;
@@ -22,11 +22,27 @@ begin
  if r->>'ok'<>'false' then raise exception 'Repeated request accepted';end if;
  perform public.contact_billing_test('prepare',jsonb_build_object('request',rid,'message','Rollback fixture, never sent'));
  perform public.contact_billing_test('sent',jsonb_build_object('request',rid,'receipt','ROLLBACK_ONLY'));
- select cycle_id into strict cid from contact_billing.tests where id=rid;
+ if exists(select 1 from contact_billing.tests where id=rid and cycle_id is not null) then raise exception 'Outbound created an attendance';end if;
+ -- Provider tables are read-only. Borrow an existing inbound payload, moving only
+ -- its application link inside this rollback transaction; never send a message.
+ if contact_attendance.ingest(iid,phone||'@s.whatsapp.net',out_id,now(),false) is not null then raise exception 'Outbound ingestion created a chat';end if;
+ select m.id,contact_billing.phone(split_part(case when m.key->>'remoteJid' like '%@s.whatsapp.net' then m.key->>'remoteJid' else m.key->>'remoteJidAlt' end,'@',1)) into strict msg_id,phone
+ from evolution."Message" m where m."instanceId"=iid and m.key->>'fromMe'='false'
+ and contact_billing.phone(split_part(case when m.key->>'remoteJid' like '%@s.whatsapp.net' then m.key->>'remoteJid' else m.key->>'remoteJidAlt' end,'@',1)) is not null
+ and not exists(select 1 from contact_attendance.cycles c where c.instance_id=iid and c.closed_at is null and c.remote_jid=contact_billing.phone(split_part(case when m.key->>'remoteJid' like '%@s.whatsapp.net' then m.key->>'remoteJid' else m.key->>'remoteJidAlt' end,'@',1))||'@s.whatsapp.net')
+ order by m."messageTimestamp" desc limit 1;
+ update contact_billing.tests set phone=(select contact_billing.phone(split_part(case when m.key->>'remoteJid' like '%@s.whatsapp.net' then m.key->>'remoteJid' else m.key->>'remoteJidAlt' end,'@',1)) from evolution."Message" m where m.id=msg_id) where id=rid;
+ delete from contact_attendance.message_links where instance_id=iid and message_id=msg_id;
+ insert into contact_attendance.cycles(instance_id,remote_jid,status) values(iid,phone||'@s.whatsapp.net','ai') returning id into cid;
+ insert into contact_attendance.message_links(instance_id,message_id,cycle_id,message_at) values(iid,msg_id,cid,now());
+ if cid is distinct from (select cycle_id from contact_billing.tests where id=rid) then raise exception 'Reply was not linked to outreach';end if;
+ if contact_attendance.ingest(iid,phone||'@s.whatsapp.net',msg_id,now(),true)<>cid then raise exception 'Replay created another chat';end if;
  if not exists(select 1 from contact_attendance.cycles where id=cid and status='ai' and closed_at is null) then raise exception 'Test not in AI queue';end if;
  -- Start the inbound AI pipeline without provider messages or HTTP requests.
  insert into contact_attendance.ai_jobs(cycle_id,agent_id,message_ids,token_hash) values(cid,a,'{}',extensions.digest(token,'sha256'));
  r:=public.contact_ai_job(token,'start');
+ if r->'messages'->0->>'body'<>'Rollback fixture, never sent' or r->'messages'->0->>'direction'<>'out' then raise exception 'Opening message missing from AI context';end if;
+ if not exists(select 1 from jsonb_array_elements(contact_attendance.stored_snapshot()) c where c->>'cycle_id'=cid::text and c->'messages'->0->>'body'='Rollback fixture, never sent') then raise exception 'Opening missing from chat view';end if;
  if r->>'ok'<>'true' or r->'agent'->'billingLookup'->>'test_mode'<>'true' then raise exception 'Inbound AI did not receive test context';end if;
  r:=contact_attendance.billing_lookup(iid,phone||'@s.whatsapp.net','[]');
  if r->>'state'<>'cpf_required' then raise exception 'CPF not requested';end if;

@@ -28,6 +28,7 @@ begin
    r:=contact_billing.job(token,'start');if r->>'ok'<>'false' then raise exception 'Duplicate claim was accepted'; end if;
    r:=contact_billing.job(token,'prepare','{"message":"Isolated rollback test; never sent"}'::jsonb);
    if r->>'ok'<>'true' then raise exception 'Prepare failed'; end if;
+   if exists(select 1 from contact_billing.jobs where id=j.id and cycle_id is not null) then raise exception 'Outbound created chat before reply';end if;
    r:=contact_billing.job(token,'sent',jsonb_build_object('messageId','ROLLBACK_TEST_'||n));
    if r->>'ok'<>'true' then raise exception 'Receipt failed'; end if;
    if exists(select 1 from contact_billing.candidates(3) where client_key=j.client_key or phone=j.phone) then raise exception 'Global customer cooldown failed'; end if;
