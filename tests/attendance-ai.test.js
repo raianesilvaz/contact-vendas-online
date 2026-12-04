@@ -227,3 +227,20 @@ test('larger follow-up requests keep a readable list without the initial credit 
  const message=missingFieldsMessage(['nome completo','CPF válido','e-mail'],{},[{direction:'out',body:creditPrompt}],{});
  assert.ok(message.includes('NOME COMPLETO:\nCPF:\nEmail:'));assert.ok(!message.includes('Para fazer a sua análise'));
 });
+
+test('billing replies keep the same agent instructions and layout for incoming and automatic-origin conversations',async()=>{
+ const agent={category:'Cobrança',model:'configured-billing-model',tone:'Amigável',sign:true,name:'Financeiro',prompt:'📄 *DADOS DA FATURA*\n\n🗓️ Vencimento: [DD/MM/AAAA]\n💰 Valor: [Valor em reais]',billingLookup:{state:'verified',pending:[{contract:'TESTE-0001',amount:99.9,due_date:'2026-12-07'}]}};
+ const requests=[];const fetch=async(url,options)=>{requests.push(JSON.parse(options.body));return modelResponse({action:'reply',message:'📄 *DADOS DA FATURA*\n\n🗓️ Vencimento: 07/12/2026\n💰 Valor: R$ 99,90',summary:''})};
+ const incoming=await generateAttendanceReply({agent,messages:[{direction:'in',body:'Quero consultar minha fatura'}]},env,fetch);
+ const automatic=await generateAttendanceReply({agent,origin:'billing_automatic',messages:[{direction:'out',body:'Sua fatura vence em 07/12/2026.'},{direction:'in',body:'Quero consultar minha fatura'}]},env,fetch);
+ assert.equal(requests[0].instructions,requests[1].instructions);assert.ok(requests[0].instructions.includes(agent.prompt));assert.match(requests[0].instructions,/preserve literalmente seu texto, emojis/);assert.equal(incoming.message,automatic.message);assert.match(automatic.message,/^\*Financeiro\*\n📄/);assert.ok(automatic.message.includes('\n\n🗓️'));
+});
+test('billing transfer uses configured handoff and human hours just like normal attendance',async()=>{
+ const config={category:'Cobrança',model:'configured-billing-model',transfer:'Vou encaminhar para nossa equipe financeira. 💚',humanStart:'09:00',humanEnd:'17:00'};
+ const result=await generateAttendanceReply({agent:config,messages:[{direction:'in',body:'Preciso do boleto'}]},env,async()=>modelResponse({action:'transfer',message:'Texto alternativo',summary:'Cliente pediu o boleto.'}),new Date('2026-12-04T05:00:00Z'));
+ assert.equal(result.message,handoffMessage(config,'atendimento_humano',new Date('2026-12-04T05:00:00Z')));assert.equal(result.summary,'Cliente pediu o boleto.');
+});
+test('billing test follows normal scripts while keeping fictitious lookup isolated',async()=>{
+ let instructions='';await generateAttendanceReply({agent:{category:'Cobrança',model:'configured-model',prompt:'Use o card de fatura configurado.',billingLookup:{state:'cpf_required',test_mode:true}},messages:[{direction:'in',body:'Oi'}]},env,async(url,options)=>{instructions=JSON.parse(options.body).instructions;return modelResponse({action:'reply',message:'Pode me enviar o CPF de teste?',summary:''})});
+ assert.match(instructions,/mesmo prompt, tom de voz, scripts/);assert.match(instructions,/sem repetir esse aviso em toda resposta/);assert.match(instructions,/Nunca faça consulta real neste atendimento/);assert.ok(instructions.includes('Use o card de fatura configurado.'));
+});
