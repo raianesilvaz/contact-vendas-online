@@ -244,3 +244,33 @@ test('billing test follows normal scripts while keeping fictitious lookup isolat
  let instructions='';await generateAttendanceReply({agent:{category:'Cobrança',model:'configured-model',prompt:'Use o card de fatura configurado.',billingLookup:{state:'cpf_required',test_mode:true}},messages:[{direction:'in',body:'Oi'}]},env,async(url,options)=>{instructions=JSON.parse(options.body).instructions;return modelResponse({action:'reply',message:'Pode me enviar o CPF de teste?',summary:''})});
  assert.match(instructions,/mesmo prompt, tom de voz, scripts/);assert.match(instructions,/sem repetir esse aviso em toda resposta/);assert.match(instructions,/Nunca faça consulta real neste atendimento/);assert.ok(instructions.includes('Use o card de fatura configurado.'));
 });
+
+const partialRegistration=[{direction:'out',body:creditPrompt},{direction:'in',body:'Raiane da Silva azvedo'}];
+for(const mode of ['json','tool','complete'])test(`partial registration cannot hand off with empty details through ${mode}`,async()=>{
+ const value={action:mode==='complete'?'complete':'transfer',reason:'atendimento_humano',summary:'Cliente informou apenas o nome; demais dados pendentes.',message:'Vou chamar uma atendente.',details:{}};
+ const fetch=async()=>mode==='tool'?Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'partial',arguments:JSON.stringify(value)}]}):modelResponse(value);
+ const result=await generateAttendanceReply({...job,agent:{...job.agent,prompt:creditPrompt},messages:partialRegistration},env,fetch);
+ assert.equal(result.action,'reply');assert.equal(result.summary,'');assert.ok(!result.message.includes('NOME COMPLETO:'));assert.ok(result.message.includes('Data de nascimento:'));assert.ok(result.message.includes('CPF:'));assert.ok(!result.message.includes('CEP'));assert.ok(!result.message.includes('atendente'));
+});
+test('partial collection with DOB, CPF and email preserves those values even when model omitted details',async()=>{
+ const result=await generateAttendanceReply({...job,messages:[...partialRegistration,{direction:'in',body:'15/08/1985\n529.982.247-25\nteste@example.com'}]},env,async()=>modelResponse({action:'transfer',reason:'outro',message:'Transferindo',summary:'Pendências cadastrais'}));
+ assert.equal(result.action,'reply');assert.ok(result.message.includes('nome da sua mãe'));assert.ok(result.message.includes('segundo telefone'));assert.ok(!result.message.includes('nascimento'));assert.ok(!result.message.includes('CPF'));
+});
+for(const message of ['Quero falar com uma atendente','Já sou cliente e preciso da segunda via','Não tenho segundo telefone','Não quero continuar a contratação'])test(`legitimate request remains allowed during collection: ${message}`,async()=>{
+ const result=await generateAttendanceReply({...job,messages:[...partialRegistration,{direction:'in',body:message}]},env,async()=>modelResponse({action:'transfer',reason:'solicitacao_cliente',message:'Encaminhando',summary:message}));assert.equal(result.action,'transfer');
+});
+test('incomplete registration never reaches the database as a transfer',async()=>{
+ const f=fixture({start:{...job,messages:partialRegistration},model:{action:'transfer',reason:'atendimento_humano',message:'Transferindo',summary:'Só nome informado'}});
+ await attendanceAi(request(),env,f.fetch);const prepared=f.calls.find(c=>c.body?.p_operation==='prepare').body.p_data;assert.equal(prepared.action,'reply');assert.equal(prepared.summary,'');assert.ok(!prepared.details);
+});
+
+test('a surname Pessoa is personal data, not a request for a human',async()=>{
+ const result=await generateAttendanceReply({...job,messages:[{direction:'out',body:creditPrompt},{direction:'in',body:'Nome completo: Carla Pessoa'}]},env,async()=>modelResponse({action:'transfer',reason:'outro',message:'Transferindo',summary:'Só o nome'}));assert.equal(result.action,'reply');assert.ok(!result.message.includes('NOME COMPLETO:'));
+});
+test('explicit human request during registration remains allowed even if model includes incomplete order details',async()=>{
+ const result=await generateAttendanceReply({...job,messages:[...partialRegistration,{direction:'in',body:'Prefiro falar com uma pessoa, por favor'}]},env,async()=>modelResponse({...orderModel(),action:'transfer'}));assert.equal(result.action,'transfer');assert.equal(result.reason,'atendimento_humano');assert.equal(result.details,undefined);
+});
+
+test('saying already has a CPF is not an existing-customer support request',async()=>{
+ const result=await generateAttendanceReply({...job,messages:[...partialRegistration,{direction:'in',body:'Já tenho CPF'}]},env,async()=>modelResponse({action:'transfer',reason:'suporte',message:'Transferindo',summary:'CPF'}));assert.equal(result.action,'reply');
+});

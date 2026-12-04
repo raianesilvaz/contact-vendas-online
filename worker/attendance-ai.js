@@ -1,10 +1,11 @@
+import {guardRegistrationHandoff} from './collection-handoff.js';
 import { usageRecord } from './ai-usage.js';
 import { validCpf } from './agent-tools.js';
 import { customerDetailsWithEvidence, orderSummary } from './customer-evidence.js';
 import { missingFieldsMessage } from './missing-fields.js';
 
 const json = (body, status = 200) => Response.json(body, {
-  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261204-billing-layout'}
+  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261204-registration-handoff-guard'}
 });
 const clamp = (value, fallback, low, high) => Math.min(high, Math.max(low, Number(value) || fallback));
 async function timedFetch(fetchApi, url, options, milliseconds) {
@@ -28,6 +29,7 @@ function orderMissing(d) {
  return missing;
 }
 function finalizeOrder(result,config,now,messages) {
+ const guarded=guardRegistrationHandoff(result,config,messages);if(guarded)return guarded;
  if(result.reason!=='pedido_para_analise_de_credito' && result.action!=='complete' && !detailKeys.some(key=>typeof result.details?.[key]==='string'&&result.details[key].trim())) return result;
  result={...result,details:customerDetailsWithEvidence(result.details,messages)};
  const missing=orderMissing(result.details);
