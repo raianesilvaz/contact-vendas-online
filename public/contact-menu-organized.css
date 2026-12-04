@@ -28,3 +28,12 @@ body.sidebar-collapsed .sidebar nav .contact-nav-chevron{font-size:15px}
 .sidebar nav .nav-submenu{margin:0 0 3px 14px!important;padding-left:7px!important}.sidebar nav .nav-submenu .nav-subitem{min-height:27px!important;padding:5px 7px!important;margin:0!important;font-size:11px!important}.sidebar nav .nav-item:hover,.sidebar nav button.contact-nav-toggle:hover{background:#ffffff0d!important;color:#e9ffff!important}.sidebar nav .nav-item.active,.sidebar nav button.contact-nav-toggle.active{background:#174147!important;color:#e9ffff!important;box-shadow:inset 2px 0 #23d5c5}.sidebar nav .nav-item.active>span.contact-nav-icon{color:#28cdbf!important}.sidebar nav .contact-nav-group-content[hidden]{display:none!important}.sidebar nav .nav-item>span.contact-nav-icon,.sidebar nav .nav-item>span.contact-nav-icon svg{width:16px!important;height:16px!important;min-width:16px!important;flex-basis:16px!important}
 @media(min-width:901px){body.sidebar-collapsed .sidebar nav .contact-nav-group-content,body.sidebar-collapsed .sidebar nav .contact-category-label,body.sidebar-collapsed .sidebar nav .contact-nav-chevron{display:none!important}body.sidebar-collapsed .sidebar nav button.contact-nav-toggle{justify-content:center!important;border:0!important}body.sidebar-collapsed .sidebar .brand{padding:10px 0 18px!important}body.sidebar-collapsed .sidebar nav .attendance-unread-badge{position:absolute;right:0;top:0;transform:scale(.8)}body.sidebar-collapsed .sidebar nav .nav-item{position:relative}}
 @media(max-width:900px){.sidebar{padding:12px 10px!important}.sidebar .brand{padding-bottom:20px!important}}
+
+/* Stable first paint and prototype vector icons. */
+.sidebar nav .contact-category-icon{display:inline-flex;align-items:center;justify-content:center}
+.sidebar nav .contact-category-icon svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html[data-nav-ready="false"] .sidebar nav{visibility:hidden}
+html[data-nav-ready="false"] .sidebar,html[data-nav-ready="false"] main{transition:none!important}
+@media(min-width:901px){html[data-nav-collapsed="true"] .sidebar{width:64px!important}html[data-nav-collapsed="true"] body main{margin-left:64px!important}}
+
+@media(min-width:901px){.sidebar .brand{height:96px!important;min-height:96px!important;flex:0 0 96px!important}}
