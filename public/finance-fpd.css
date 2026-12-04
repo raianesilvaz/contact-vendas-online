@@ -12,4 +12,5 @@
 .finance-fpd-table{overflow:auto;max-height:42vh;border:1px solid #e1eaec;border-radius:10px}.finance-fpd-table table{width:100%;border-collapse:collapse;font-size:12px}
 .finance-fpd-table th{position:sticky;top:0;background:#edf5f5;z-index:1;text-align:left}.finance-fpd-table td,.finance-fpd-table th{padding:10px;border-bottom:1px solid #e7eeef;white-space:nowrap}.finance-fpd-table td:nth-child(2){white-space:normal;min-width:190px}
 .finance-fpd-warning{color:#915b00;background:#fff6dd;border-radius:8px;padding:10px;line-height:1.5}.finance-fpd-dialog label{line-height:1.6}
+.finance-fpd-due-warning{display:inline-block;color:#915b00;font-size:11px;margin-top:5px;line-height:1.5}
 @media(max-width:650px){.finance-fpd-dialog header,.finance-fpd-body,.finance-fpd-dialog footer{padding:14px}.page-heading{flex-wrap:wrap}.finance-heading-actions{width:100%}}
