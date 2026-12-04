@@ -74,5 +74,5 @@ Os testes locais simulam eventos e erros; não validam entrega real do WhatsApp 
 - Patch aplicado sobre a revisão exata da Evolution, depois da extensão de histórico existente; âncoras verificadas sem correspondências ambíguas.
 - Arquivo TypeScript resultante passou pela transformação sintática do esbuild. Isso não substitui build Docker nem verificação completa dos tipos e dependências da imagem.
 - 21 testes locais aprovados: 14 de diagnóstico (incluindo três origens simuladas) e sete de regressão do histórico. São cenários sintéticos; não houve envio, reenvio ou recuperação contra contas reais.
-- Não houve build Docker completo: executor não dispõe de Docker. Validar a imagem em CI/homologação antes de qualquer implantação.
+- Build Docker completo aprovado no CI isolado do PR #109 (workflow Evolution diagnostic image checks, execução 47436959206). Não houve publicação de imagem nem execução da aplicação. A etapa adicional de leitura de versões usa container sem rede e entrypoint node, sem conexão com o WhatsApp.
 - Os logs novos são minimizados. O serviço upstream ainda contém logs legados verbose de payload; a instrumentação não habilita nível trace/debug e não equivale a uma auditoria completa desses logs legados.
