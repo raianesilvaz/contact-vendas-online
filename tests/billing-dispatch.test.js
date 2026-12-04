@@ -14,7 +14,7 @@ test('opening uses configured template and verified financial values without AI 
 test('checks live connection and final database permission before exactly one send',async()=>{
  const calls=[];const fake=async(url,options)=>{calls.push([url,options]);
  if(url.endsWith('/contact_billing_job')){const b=JSON.parse(options.body);return res(b.p_operation==='start'?job:{ok:true})}
- if(url.includes('/connectionState/'))return res({instance:{state:'open'}});
+ if(url.includes('/fetchInstances'))return res([{name:job.instance,connectionStatus:'open'}]);
  if(url.includes('/sendText/'))return res({key:{id:'TEST_RECEIPT',fromMe:true}});
  throw Error('Unexpected endpoint');};
  assert.equal((await billingDispatch(request(),env,fake)).status,200);
@@ -23,19 +23,19 @@ test('checks live connection and final database permission before exactly one se
  assert.equal(calls.some(([u])=>u.includes('openai')),false);
 });
 test('payment/handoff detected at final prepare cancels without sending',async()=>{
- const calls=[];const fake=async(url,o)=>{calls.push(url);if(url.includes('connectionState'))return res({instance:{state:'open'}});const op=JSON.parse(o.body).p_operation;return res(op==='start'?job:{ok:false})};
+ const calls=[];const fake=async(url,o)=>{calls.push(url);if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'open'}]);const op=JSON.parse(o.body).p_operation;return res(op==='start'?job:{ok:false})};
  const r=await billingDispatch(request(),env,fake);assert.equal((await r.json()).cancelled,true);assert.equal(calls.some(u=>u.includes('sendText')),false);
 });
 test('disconnected number never sends, and failure is recorded',async()=>{
- const ops=[];const fake=async(url,o)=>{if(url.includes('connectionState'))return res({instance:{state:'close'}});const op=JSON.parse(o.body).p_operation;ops.push(op);return res(op==='start'?job:{ok:true})};
+ const ops=[];const fake=async(url,o)=>{if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'close'}]);const op=JSON.parse(o.body).p_operation;ops.push(op);return res(op==='start'?job:{ok:true})};
  assert.equal((await billingDispatch(request(),env,fake)).status,502);assert.deepEqual(ops,['start','fail']);
 });
 test('ambiguous send is recorded once with no automatic resend',async()=>{
- let sends=0;const ops=[];const fake=async(url,o)=>{if(url.includes('connectionState'))return res({instance:{state:'open'}});if(url.includes('sendText')){sends++;throw Error('timeout')};const op=JSON.parse(o.body).p_operation;ops.push(op);return res(op==='start'?job:{ok:true})};
+ let sends=0;const ops=[];const fake=async(url,o)=>{if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'open'}]);if(url.includes('sendText')){sends++;throw Error('timeout')};const op=JSON.parse(o.body).p_operation;ops.push(op);return res(op==='start'?job:{ok:true})};
  const r=await billingDispatch(request(),env,fake);assert.equal((await r.json()).error,'send_requires_review');assert.equal(sends,1);assert.deepEqual(ops,['start','prepare','fail']);
 });
 test('lost receipt persistence retries only receipt, not WhatsApp send',async()=>{
- let sends=0,receipts=0;const fake=async(url,o)=>{if(url.includes('connectionState'))return res({instance:{state:'open'}});if(url.includes('sendText')){sends++;return res({key:{id:'receipt',fromMe:true}})}const op=JSON.parse(o.body).p_operation;if(op==='sent'&&++receipts===1)throw Error('database timeout');return res(op==='start'?job:{ok:true})};
+ let sends=0,receipts=0;const fake=async(url,o)=>{if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'open'}]);if(url.includes('sendText')){sends++;return res({key:{id:'receipt',fromMe:true}})}const op=JSON.parse(o.body).p_operation;if(op==='sent'&&++receipts===1)throw Error('database timeout');return res(op==='start'?job:{ok:true})};
  await billingDispatch(request(),env,fake);assert.equal(sends,1);assert.equal(receipts,2);
 });
 test('invalid capability and repeated/expired jobs cannot reach WhatsApp',async()=>{

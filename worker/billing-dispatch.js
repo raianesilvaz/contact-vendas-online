@@ -1,3 +1,4 @@
+import {evolutionConnectionOpen} from './evolution-connection.js';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function timed(fetchApi,url,options,ms){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{return await fetchApi(url,{...options,signal:controller.signal,redirect:'manual'})}finally{clearTimeout(timer)}}
 
@@ -34,8 +35,7 @@ export async function billingDispatch(request,env,fetchApi=fetch){
     if(!/^[1-9][0-9]{6,14}@s\.whatsapp\.net$/.test(job.jid||'')||!job.instance)throw Error('invalid_destination');
     // No generation is needed for the opening: interpolate only verified financial data.
     const message=billingMessage(job);
-    const state=await timed(fetchApi,'https://contact-evolution.onrender.com/instance/connectionState/'+encodeURIComponent(job.instance),{headers:{apikey:env.EVOLUTION_API_KEY}},15000);
-    if(!state.ok||(await state.json()).instance?.state!=='open')throw Error('number_disconnected');
+    if(!await evolutionConnectionOpen(job.instance,env,fetchApi))throw Error('number_disconnected');
     const prepared=await rpc('prepare',{message});if(!prepared?.ok)return json({ok:false,cancelled:true});
     sending=true;
     const response=await timed(fetchApi,'https://contact-evolution.onrender.com/message/sendText/'+encodeURIComponent(job.instance),{method:'POST',headers:{apikey:env.EVOLUTION_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({number:job.jid,text:message,linkPreview:false})},45000);
