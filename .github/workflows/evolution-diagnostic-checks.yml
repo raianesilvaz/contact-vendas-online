@@ -1,0 +1,20 @@
+name: Evolution diagnostic image checks
+on:
+  pull_request:
+    paths:
+      - 'services/evolution/**'
+      - '.github/workflows/evolution-diagnostic-checks.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostic-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test services/evolution/test/inbound-diagnostics.test.cjs tests/whatsapp-history.test.js
+      # Build only. No registry push, production credentials, deployment or WhatsApp connection.
+      - run: docker build --tag contact-evolution-diagnostic:ci services/evolution
