@@ -13,7 +13,8 @@
       "/",
       "/api/atendimentos-teste",
       "/api/evolution/health",
-      "/api/agents/attendance/reply"
+      "/api/agents/attendance/reply",
+      "/api/agents/billing/dispatch"
     ]
   },
   "observability": {

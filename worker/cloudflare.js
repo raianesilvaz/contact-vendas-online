@@ -1,4 +1,5 @@
 import { attendanceAi } from './attendance-ai.js';
+import { billingDispatch } from './billing-dispatch.js';
 import { agentTools } from './agent-tools.js';
 import { openaiHealth } from './openai-health.js';
 import { evolutionHealth } from './evolution-health.js';
@@ -9,6 +10,7 @@ import { attendancePreview } from './attendance-preview.js';
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (path === '/api/agents/billing/dispatch') return billingDispatch(request, env);
     if (path === '/api/agents/attendance/reply') return attendanceAi(request, env);
     if (path === '/api/agents/tools/test') return agentTools(request, env);
     if (path === '/api/openai/health') return openaiHealth(request, env);
