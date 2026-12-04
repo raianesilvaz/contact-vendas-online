@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
   let recording=null;
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
@@ -51,10 +51,15 @@
         const accessToken = data.session?.access_token;
         if (!accessToken) return showLogin();
         if (signedOut) return;
+        if(action==='reasons'){
+ const {data,error}=await window.supabaseClient.from('attendance_resolution_reasons').select('id,name').order('name');
+ if(error)throw Error('Não foi possível carregar os motivos. Tente novamente.');
+ reply({value:data||[]});return;
+}
         if(action==='claim'||action==='returnAi'||action==='finish'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          const {data:claimed,error}=await window.supabaseClient.rpc(action==='finish'?'contact_attendance_finish':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim',{p_id:payload.cycleId});
-          if(error)throw Error('Não foi possível alterar o atendimento.');
+          const {data:claimed,error}=await window.supabaseClient.rpc(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim',{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
+          if(error)throw Error(action==='finish'?'Não foi possível finalizar. Confira o motivo e tente novamente.':'Não foi possível alterar o atendimento.');
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
           return;

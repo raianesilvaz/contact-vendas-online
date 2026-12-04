@@ -376,7 +376,7 @@ function renderChat() {
    for(const h of history){
     const section=document.createElement('section');section.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0';
     const title=document.createElement('strong');title.textContent=fmt(h.opened_at)+' · Finalizado';
-    const meta=document.createElement('p');meta.textContent='Término: '+fmt(h.closed_at)+' · Responsável: '+h.owner;
+    const meta=document.createElement('p');meta.textContent='Término: '+fmt(h.closed_at)+' · Responsável: '+h.owner+(h.resolution_reason?' · Motivo: '+h.resolution_reason:'');
     const expand=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Visualizar conversa ('+h.messages.length+' mensagens)';summary.style.cssText='cursor:pointer;color:var(--teal-dark);font-weight:700';expand.append(summary);
     for(const m of h.messages){const bubble=document.createElement('p');bubble.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;border-radius:8px;background:'+(m.direction==='out'?'var(--teal-soft)':'#f0f3f5');bubble.textContent=(m.direction==='out'?'Equipe / IA':'Cliente')+' · '+fmt(m.at)+'\n'+m.body;expand.append(bubble);}
     section.append(title,meta,expand);content.append(section);
@@ -416,8 +416,15 @@ function renderChat() {
   const dialog=document.createElement('dialog');
   dialog.className='pop';
   dialog.setAttribute('aria-labelledby','finish-title');
-  dialog.innerHTML='<h2 id="finish-title">Finalizar atendimento?</h2><p>A conversa sairá das filas ativas. O histórico será preservado e uma nova mensagem do cliente iniciará outro atendimento.</p><form method="dialog"><div class="row-actions"><button class="btn" value="cancel" autofocus>Cancelar</button><button class="btn" style="background:#a13f49;color:white;border-color:#a13f49" value="finish">Confirmar finalização</button></div></form>';
+  dialog.innerHTML='<h2 id="finish-title">Finalizar atendimento?</h2><p>A conversa sairá das filas ativas. O histórico será preservado e uma nova mensagem do cliente iniciará outro atendimento.</p><form method="dialog"><label for="finish-reason" style="display:block;font-weight:700;margin:16px 0 8px">Motivo da resolução</label><select id="finish-reason" required style="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:white;font:inherit"><option value="">Carregando motivos…</option></select><p id="finish-status" role="status"></p><div class="row-actions"><button class="btn" value="cancel" formnovalidate autofocus>Cancelar</button><button class="btn" disabled style="background:#a13f49;color:white;border-color:#a13f49" value="finish">Confirmar finalização</button></div></form>';
   document.body.append(dialog);
+  const reasonSelect=dialog.querySelector('#finish-reason'),confirmFinish=dialog.querySelector('[value=finish]');
+  request('reasons',{}).then(rows=>{
+   if(!dialog.isConnected)return;reasonSelect.replaceChildren(new Option('Selecione um motivo',''));
+   for(const row of rows)reasonSelect.add(new Option(row.name,row.id));
+   dialog.querySelector('#finish-status').textContent=rows.length?'':'Nenhum motivo cadastrado. Cadastre em Respostas e Etiquetas para finalizar.';
+   reasonSelect.onchange=()=>{confirmFinish.disabled=!reasonSelect.value;};
+  }).catch(error=>{if(dialog.isConnected)dialog.querySelector('#finish-status').textContent=error.message;});
   const approved=await new Promise(resolve=>{
    dialog.addEventListener('close',()=>resolve(dialog.returnValue==='finish'),{once:true});
    dialog.showModal();
@@ -426,7 +433,7 @@ function renderChat() {
   if(!approved||selected?.cycleId!==person.cycleId||!selected.mine||selected.cycleStatus!=='human')return;
   const button=$('finish');button.disabled=true;$('return-ai').disabled=true;
   try{
-   await request('finish',{cycleId:person.cycleId});
+   await request('finish',{cycleId:person.cycleId,reasonId:reasonSelect.value});
    chatEpoch++;
    threads=threads.filter(p=>p.cycleId!==person.cycleId);
    if(selected?.cycleId===person.cycleId){selected=null;messages=[];}
