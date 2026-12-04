@@ -1,0 +1,15 @@
+.finance-heading-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch;flex-shrink:0}
+.finance-fpd-entry{border:1px solid #008b8e;background:#fff;color:#007c80;border-radius:10px;padding:10px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.finance-fpd-dialog{width:min(1120px,calc(100vw - 32px));max-height:90vh;border:1px solid #dce5e8;border-radius:16px;padding:0;color:#193b43;background:#fff;box-shadow:0 20px 80px #0003;font:14px 'DM Sans',sans-serif}
+.finance-fpd-dialog::backdrop{background:#102c36a6}
+.finance-fpd-dialog header,.finance-fpd-dialog footer{padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #e5ecee}
+.finance-fpd-dialog footer{border-top:1px solid #e5ecee;border-bottom:0;justify-content:flex-end;flex-wrap:wrap}
+.finance-fpd-dialog h2{margin:0;font-size:20px}.finance-fpd-dialog h3{font-size:14px}
+.finance-fpd-dialog button{border:1px solid #cddcde;background:#fff;border-radius:9px;padding:9px 13px;color:#193b43;cursor:pointer;font:inherit}
+.finance-fpd-dialog button:disabled{opacity:.5;cursor:default}.finance-fpd-dialog .fpd-apply{background:#008b8e;color:white;border-color:#008b8e}
+.finance-fpd-body{padding:18px 22px;overflow:auto;max-height:65vh}.finance-fpd-body p{line-height:1.6}.finance-fpd-body input[type=file]{display:block;margin:10px 0 18px;max-width:100%}
+.finance-fpd-status{white-space:pre-line;line-height:1.6;margin:14px 0}.finance-fpd-status.error{color:#a83232}
+.finance-fpd-table{overflow:auto;max-height:42vh;border:1px solid #e1eaec;border-radius:10px}.finance-fpd-table table{width:100%;border-collapse:collapse;font-size:12px}
+.finance-fpd-table th{position:sticky;top:0;background:#edf5f5;z-index:1;text-align:left}.finance-fpd-table td,.finance-fpd-table th{padding:10px;border-bottom:1px solid #e7eeef;white-space:nowrap}.finance-fpd-table td:nth-child(2){white-space:normal;min-width:190px}
+.finance-fpd-warning{color:#915b00;background:#fff6dd;border-radius:8px;padding:10px;line-height:1.5}.finance-fpd-dialog label{line-height:1.6}
+@media(max-width:650px){.finance-fpd-dialog header,.finance-fpd-body,.finance-fpd-dialog footer{padding:14px}.page-heading{flex-wrap:wrap}.finance-heading-actions{width:100%}}
