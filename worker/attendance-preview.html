@@ -151,6 +151,7 @@
 .summary-grid dd{font-size:12px;line-height:1.5;font-weight:600;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .internal-note>small{margin-top:10px;padding-top:8px;border-top:1px solid #eadfbf;color:#7c6a45}
 @media(max-width:610px){.bubble.internal-note{width:94%;max-width:94%;padding:12px}.summary-grid{grid-template-columns:minmax(0,1fr);gap:10px}.summary-heading h3{font-size:12px}}
+.pop.finish-modal{padding:0;width:min(470px,calc(100% - 28px));border-radius:18px;background:#fff;overflow:hidden}.finish-heading{display:flex;align-items:center;gap:13px;padding:24px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#effaf8,#fff)}.finish-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#dff3ef;color:var(--teal-dark);font-size:22px;flex:none}.finish-heading .eyebrow{margin:0 0 5px}.finish-heading h2{font-size:19px}.finish-modal form{gap:0}.finish-body{padding:20px 24px}.finish-body>p{margin:0 0 18px}.finish-label{font-size:12px;font-weight:700;margin:0 0 10px}.finish-choices{display:grid;gap:8px;max-height:240px;overflow:auto;padding:2px}.finish-choice{display:flex!important;align-items:center;gap:10px!important;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fafcfc;cursor:pointer;transition:background .15s,border-color .15s}.finish-choice:hover{border-color:#9bcfc6;background:#f0faf7}.finish-choice:has(input:checked){border-color:var(--teal);background:#e8f7f3;color:var(--teal-dark)}.finish-choice input{width:16px!important;height:16px;margin:0;accent-color:var(--teal);flex:none}.finish-choice span{overflow-wrap:anywhere}.finish-modal #finish-status{margin:10px 0 0}.finish-footer{padding:16px 24px;border-top:1px solid var(--line);background:#f8fbfa;display:flex;justify-content:flex-end;gap:8px}.finish-footer .btn{min-height:40px;padding:10px 16px}@media(max-width:480px){.finish-heading{padding:20px}.finish-body{padding:18px 20px}.finish-footer{padding:14px 20px;flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -414,14 +415,21 @@ function renderChat() {
  $('finish').onclick=async()=>{
   if(!person.mine||person.cycleStatus!=='human')return;
   const dialog=document.createElement('dialog');
-  dialog.className='pop';
+  dialog.className='pop finish-modal';
   dialog.setAttribute('aria-labelledby','finish-title');
-  dialog.innerHTML='<h2 id="finish-title">Finalizar atendimento?</h2><p>A conversa sairá das filas ativas. O histórico será preservado e uma nova mensagem do cliente iniciará outro atendimento.</p><form method="dialog"><label for="finish-reason" style="display:block;font-weight:700;margin:16px 0 8px">Motivo da resolução</label><select id="finish-reason" required style="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:white;font:inherit"><option value="">Carregando motivos…</option></select><p id="finish-status" role="status"></p><div class="row-actions"><button class="btn" value="cancel" formnovalidate autofocus>Cancelar</button><button class="btn" disabled style="background:#a13f49;color:white;border-color:#a13f49" value="finish">Confirmar finalização</button></div></form>';
+  dialog.innerHTML='<header class="finish-heading"><span class="finish-icon" aria-hidden="true">✓</span><div><div class="eyebrow">ENCERRAR TICKET</div><h2 id="finish-title">Finalizar atendimento</h2></div></header><form method="dialog"><div class="finish-body"><p>O histórico será preservado. Uma nova mensagem do cliente iniciará outro atendimento.</p><div class="finish-label" id="finish-reason-label">Qual foi o motivo da resolução?</div><select id="finish-reason" hidden aria-hidden="true" tabindex="-1"><option value="">Carregando motivos…</option></select><div id="finish-choices" class="finish-choices" role="radiogroup" aria-labelledby="finish-reason-label"></div><p id="finish-status" role="status">Carregando motivos…</p></div><footer class="finish-footer"><button class="btn" value="cancel" formnovalidate autofocus>Cancelar</button><button class="btn primary" disabled value="finish">Confirmar finalização</button></footer></form>';
   document.body.append(dialog);
   const reasonSelect=dialog.querySelector('#finish-reason'),confirmFinish=dialog.querySelector('[value=finish]');
   request('reasons',{}).then(rows=>{
    if(!dialog.isConnected)return;reasonSelect.replaceChildren(new Option('Selecione um motivo',''));
-   for(const row of rows)reasonSelect.add(new Option(row.name,row.id));
+   for(const row of rows){
+    reasonSelect.add(new Option(row.name,row.id));
+    const label=document.createElement('label');label.className='finish-choice';
+    const radio=document.createElement('input');radio.type='radio';radio.name='resolution-reason';radio.value=row.id;radio.required=true;
+    const text=document.createElement('span');text.textContent=row.name;
+    radio.onchange=()=>{reasonSelect.value=row.id;confirmFinish.disabled=false;};
+    label.append(radio,text);dialog.querySelector('#finish-choices').append(label);
+   }
    dialog.querySelector('#finish-status').textContent=rows.length?'':'Nenhum motivo cadastrado. Cadastre em Respostas e Etiquetas para finalizar.';
    reasonSelect.onchange=()=>{confirmFinish.disabled=!reasonSelect.value;};
   }).catch(error=>{if(dialog.isConnected)dialog.querySelector('#finish-status').textContent=error.message;});
