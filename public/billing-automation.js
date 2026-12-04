@@ -23,6 +23,6 @@
     }
     preview.onclick=load;
     load();
-    const refresh=()=>setTimeout(async()=>{if(!box.isConnected)return;if(!document.hidden&&!settings.isDirty?.())await load();refresh()},30000);refresh();
+    const refresh=()=>setTimeout(async()=>{if(!box.isConnected)return;if(!document.hidden&&!box.closest('[data-billing-panel]')?.hidden&&!settings.isDirty?.())await load();refresh()},30000);refresh();
   }};
 })();
