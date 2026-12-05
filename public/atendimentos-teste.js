@@ -15,7 +15,7 @@
   };
   
   const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
-  let recording=null;
+  let recording=null;const metaCycles=new Set();const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pela Evolution.';
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
   const session = () => window.supabaseClient.auth.getSession();
@@ -58,7 +58,7 @@
 }
         if(action==='claim'||action==='returnAi'||action==='finish'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          const {data:claimed,error}=await window.supabaseClient.rpc(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim',{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
+          const isMeta=metaCycles.has(payload.cycleId);const {data:claimed,error}=await window.supabaseClient.rpc(isMeta?(action==='finish'?'meta_attendance_finish':action==='returnAi'?'meta_attendance_return_ai':'meta_attendance_claim'):(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim'),isMeta?{p_id:payload.cycleId}:{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
           if(error)throw Error(action==='finish'?'Não foi possível finalizar. Confira o motivo e tente novamente.':'Não foi possível alterar o atendimento.');
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
@@ -66,12 +66,14 @@
         }
         if(action==='history'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          if(metaCycles.has(payload.cycleId)){if(!signedOut)reply({value:[]});return;}
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_history',{p_id:payload.cycleId});
           if(error)throw Error('Não foi possível consultar o histórico ou acesso não autorizado.');
           if(!signedOut)reply({value});
           return;
         }
         if(action==='newSale'){
+          if(metaCycles.has(payload?.cycleId))throw Error(META_BLOCK);
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:null});
           if(error||!value?.editable)throw Error('Assuma o atendimento para cadastrar uma venda.');
           const fields=['name','cpf','mother','birth','phone','phone2','email','cep','address','number','district','city','state'];
@@ -83,6 +85,7 @@
         }
         if(action==='labels'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          if(metaCycles.has(payload.cycleId))throw Error(META_BLOCK);
           if(payload.labelId!==undefined&&(!/^[0-9a-f-]{36}$/i.test(payload.labelId)||typeof payload.apply!=='boolean'))throw Error('Etiqueta inválida.');
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_labels',{p_cycle:payload.cycleId,p_label:payload.labelId||null,p_apply:payload.labelId?payload.apply:null});
           if(error)throw Error('Não foi possível alterar as etiquetas. Assuma o atendimento ou consulte o administrador.');
@@ -90,12 +93,14 @@
         }
         if(action==='details'||action==='saveDetails'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          if(metaCycles.has(payload.cycleId))throw Error(META_BLOCK);
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:action==='saveDetails'?payload.data:null});
           if(error)throw Error('Não foi possível acessar ou salvar a ficha.');
           if(!signedOut)reply({value});
           return;
         }
         if(action==='recordStart'){
+          if(metaCycles.has(payload?.cycleId))throw Error('O envio pelo canal oficial da Meta será liberado junto com o número brasileiro.');
           if(recording)throw Error('Já existe uma gravação.');
           const rec={cycleId:payload?.cycleId};recording=rec;
           try{
@@ -127,6 +132,7 @@
           if(!res.ok)throw Error(value.error||'Falha na Evolution.');
           return value;
         };
+        if((action==='image'||action==='send')&&metaCycles.has(payload?.cycleId))throw Error('O envio pelo canal oficial da Meta será liberado junto com o número brasileiro.');
         if(action==='image'){const value=await call({action:'image',cycleId:payload?.cycleId,id:payload?.id});if(!signedOut)reply({value});return;}
         if(action==='send'){
           const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});
@@ -177,6 +183,21 @@
             recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal'}))].sort((a,b)=>a.at-b.at);
           }
         }
+        try{
+          const {data:metaRows,error:metaError}=await window.supabaseClient.rpc('meta_attendance_snapshot');
+          if(!metaError&&Array.isArray(metaRows)){
+            metaCycles.clear();
+            for(const c of metaRows){
+              metaCycles.add(c.cycle_id);
+              const jid='Meta: '+c.instance_name+'|'+c.jid;
+              const msgs=(c.messages||[]).map(m=>({id:m.id,body:m.body||'',at:Number(m.at),direction:m.direction==='out'?'out':'in',status:m.status||null,error:m.errorTitle||null}));
+              recentByChat[jid]=msgs;
+              const latest=msgs[msgs.length-1];
+              const lastOut=msgs.map(m=>m.direction).lastIndexOf('out');
+              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:[],instanceLabel:'API oficial · '+c.instance_label,cycleId:c.cycle_id,canAdminClaim:isAdmin,cycleStatus:c.status==='human'?'human':'ai',aiFinished:false,mine:c.mine===true,ownerName:c.owner_name||'',unreadCount:msgs.slice(lastOut+1).filter(m=>m.direction==='in').length});
+            }
+          }
+        }catch{}
         if(!signedOut)reply({value:{status:'connected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
       } catch (error) {
         reply({error:error.message||'Não foi possível consultar a Evolution.'});
