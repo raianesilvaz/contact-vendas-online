@@ -14,7 +14,8 @@
       "/api/atendimentos-teste",
       "/api/evolution/health",
       "/api/agents/attendance/reply",
-      "/api/agents/billing/dispatch"
+      "/api/agents/billing/dispatch",
+      "/api/meta/webhook"
     ]
   },
   "observability": {

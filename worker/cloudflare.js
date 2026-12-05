@@ -6,6 +6,7 @@ import { evolutionHealth } from './evolution-health.js';
 import { contactAiHelp } from './contact-ai-help.js';
 import attendanceMarkup from './attendance-preview.html';
 import { attendancePreview } from './attendance-preview.js';
+import { metaWebhook } from './meta-webhook.js';
 
 export default {
   async fetch(request, env) {
@@ -15,6 +16,7 @@ export default {
     if (path === '/api/agents/tools/test') return agentTools(request, env);
     if (path === '/api/openai/health') return openaiHealth(request, env);
     if (path === '/api/evolution/health') return evolutionHealth(request, env);
+    if (path === '/api/meta/webhook') return metaWebhook(request, env);
     if (path === '/api/contact-ai/help') return contactAiHelp(request, env);
     if (path === '/api/atendimentos-teste') {
       return attendancePreview(request, attendanceMarkup, {
