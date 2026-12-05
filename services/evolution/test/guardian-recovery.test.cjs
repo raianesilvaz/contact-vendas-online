@@ -1,0 +1,9 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {GuardianRecovery}=require('../contact-guardian-recovery.cjs');
+const key={id:'test-id',remoteJid:'123@lid',fromMe:false};
+test('disabled by default',async()=>{const g=new GuardianRecovery({exists:async()=>false,request:async()=>assert.fail()});g.observe(key);assert.equal(g.entries.size,0);assert.equal((await g.tick()).status,'skipped');});
+test('automatic retries bounded, then resolves',async()=>{let now=0,calls=0,saved=false;const g=new GuardianRecovery({enabled:true,now:()=>now,exists:async()=>saved,request:async()=>calls++});g.observe(key);g.observe(key);await g.tick();now=180000;await g.tick();assert.equal(calls,1);now=360000;await g.tick();assert.equal(calls,1);now=540000;await g.tick();assert.equal(calls,2);now=900000;await g.tick();assert.equal(calls,2);saved=true;now=1080000;assert.equal((await g.tick()).resolved,1);});
+test('existing messages never requested; groups and outgoing excluded',async()=>{let now=0;const g=new GuardianRecovery({enabled:true,now:()=>now,exists:async()=>true,request:async()=>assert.fail()});g.observe({...key,fromMe:true});g.observe({...key,remoteJid:'123@g.us'});g.observe(key);assert.equal(g.entries.size,1);now=180000;assert.equal((await g.tick()).resolved,1);});
+test('overlapping tick blocked',async()=>{let now=0,release;const g=new GuardianRecovery({enabled:true,now:()=>now,exists:()=>new Promise(r=>release=r),request:async()=>{}});g.observe(key);now=180000;const p=g.tick();assert.equal((await g.tick()).status,'skipped');release(false);await p;});
+test('expires after thirty minutes',async()=>{let now=0;const g=new GuardianRecovery({enabled:true,now:()=>now,exists:async()=>false,request:async()=>assert.fail()});g.observe(key);now=1800001;assert.equal((await g.tick()).expired,1);});

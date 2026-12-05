@@ -5,6 +5,7 @@ file=root/'src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts'
 patch=Path(__file__).parent
 shutil.copyfile(patch/'contact-inbound-diagnostics.cjs',root/'src/utils/contact-inbound-diagnostics.cjs')
 shutil.copyfile(patch/'contact-guardian-collector.cjs',root/'src/utils/contact-guardian-collector.cjs')
+shutil.copyfile(patch/'contact-guardian-recovery.cjs',root/'src/utils/contact-guardian-recovery.cjs')
 s=file.read_text()
 def change(before,after):
  global s

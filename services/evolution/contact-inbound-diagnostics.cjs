@@ -4,6 +4,7 @@ const {createHmac,randomBytes}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
 function packageVersion(file){try{return JSON.parse(fs.readFileSync(file,'utf8')).version||'unknown';}catch{return 'unknown';}}
 function runtimeVersions(){let baileys='unknown';try{let dir=path.dirname(require.resolve('baileys'));for(let i=0;i<4;i++,dir=path.dirname(dir)){const file=path.join(dir,'package.json');if(fs.existsSync(file)){const pkg=JSON.parse(fs.readFileSync(file,'utf8'));if(pkg.name==='baileys'){baileys=pkg.version;break;}}}}catch{}return 'evolution='+packageVersion(path.join(process.cwd(),'package.json'))+';baileys='+baileys;}
+const {GuardianRecovery}=require('./contact-guardian-recovery.cjs');
 const PROCESS_KEY=randomBytes(32).toString('hex');
 const ERROR_CODES=[['no matching sessions','session_mismatch'],['no session record','session_missing'],['no session found','session_missing'],['bad mac','bad_mac'],['invalid prekey','invalid_prekey'],['message absent','message_absent'],['failed to decrypt','decrypt_failed']];
 const classify=value=>{const text=String(value||'').toLowerCase();return ERROR_CODES.find(([fragment])=>text.includes(fragment))?.[1]||'unknown';};
@@ -15,6 +16,7 @@ class InboundDiagnostics {
  meta(message={}){const k=message.key||{},jid=k.remoteJid||'';return {message_id:this.hash(k.id),jid_hash:this.hash(jid),jid_kind:jid.endsWith('@lid')?'lid':jid.endsWith('@s.whatsapp.net')?'phone':jid.endsWith('@g.us')?'group':'other',alt_jid_hash:this.hash(k.remoteJidAlt),from_me:typeof k.fromMe==='boolean'?k.fromMe:undefined};}
  record(stage,message={},extra={}){
   if(!this.enabled)return;
+  if(['decrypt_error','original_absent'].includes(stage))this.recovery?.observe(message.key);
   try{const meta=this.meta(message);this.counts[stage]=(this.counts[stage]||0)+1;
    const safe={schema:1,component:'contact_inbound',at:new Date(this.now()).toISOString(),instance_id:this.instanceId,stage,...meta};
    // Explicit allowlist: no raw payload, tokens, URLs, exception text or stack.
@@ -57,8 +59,10 @@ class InboundDiagnostics {
  bind(socket){if(!this.enabled)return;try{this.record('runtime_versions',{}, {version:runtimeVersions()});
   const raw=node=>this.stanza(node),upsert=p=>this.upsert(p),updates=p=>this.updates(p),history=p=>{for(const m of p?.messages||[])this.record('history_received',m,{has_message:!!m.message});};
   socket.ws.on('CB:message',raw);socket.ws.on('CB:notification',raw);socket.ev.on('messages.upsert',upsert);socket.ev.on('messages.update',updates);socket.ev.on('messaging-history.set',history);
-  const timer=setInterval(()=>this.sweep(),30000);timer.unref?.();
-  const cleanup=()=>{clearInterval(timer);socket.ws.off?.('CB:message',raw);socket.ws.off?.('CB:notification',raw);socket.ev.off?.('messages.upsert',upsert);socket.ev.off?.('messages.update',updates);socket.ev.off?.('messaging-history.set',history);socket.ev.off?.('connection.update',connection);};
+  const recovery=new GuardianRecovery({enabled:process.env.CONTACT_GUARDIAN_RECOVERY==='1'&&typeof socket.requestPlaceholderResend==='function'&&typeof this.checkOriginal==='function',exists:key=>this.checkOriginal(key),request:key=>socket.requestPlaceholderResend(key)});
+  this.recovery=recovery;
+  const timer=setInterval(()=>{this.sweep();recovery.tick().catch(()=>{});},30000);timer.unref?.();
+  const cleanup=()=>{recovery.enabled=false;if(this.recovery===recovery)this.recovery=undefined;clearInterval(timer);socket.ws.off?.('CB:message',raw);socket.ws.off?.('CB:notification',raw);socket.ev.off?.('messages.upsert',upsert);socket.ev.off?.('messages.update',updates);socket.ev.off?.('messaging-history.set',history);socket.ev.off?.('connection.update',connection);};
   const connection=update=>{if(update.connection==='close')cleanup();};socket.ev.on('connection.update',connection);return cleanup;
  }catch{}}
 }
