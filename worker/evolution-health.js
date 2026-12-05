@@ -55,6 +55,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       else if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
+      else if(input.action==='delete'){endpoint='/instance/delete/'+encodeURIComponent(name);method='DELETE';}
       else return reply(400,{error:'Ação inválida.'});
     }
     const upstream = await fetchApi('https://contact-evolution.onrender.com'+endpoint,{
