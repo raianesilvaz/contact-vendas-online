@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {GuardianCollector}=require('../contact-guardian-collector.cjs');
+const event={instance_id:'fixture',stage:'persisted',at:new Date().toISOString(),message_id:'hash',jid_kind:'lid',from_me:false,payload:'PRIVATE',text:'PRIVATE'};
+test('collector writes parameterized minimized telemetry only',async()=>{const calls=[];const c=new GuardianCollector({write:async(...args)=>calls.push(args)});c.capture(event);await c.flush();assert.equal(calls.length,1);assert(calls[0][0].startsWith('INSERT INTO contact_guardian.events'));assert(!JSON.stringify(calls).includes('PRIVATE'));assert.equal(JSON.parse(calls[0][1])[0].stage,'persisted');assert.equal(c.queue.length,0);});
+test('collector retries stable event IDs after database failure without affecting business flow',async()=>{let fail=true;const attempts=[];const c=new GuardianCollector({emit:()=>{},write:async(sql,body)=>{attempts.push(body);if(fail)throw Error('PRIVATE');}});c.capture(event);await c.flush();assert.equal(c.queue.length,1);fail=false;await c.flush();assert.equal(attempts[0],attempts[1]);assert.equal(c.busy,false);});
+test('collector bounds memory and excludes unrecognized stages',()=>{const c=new GuardianCollector({write:async()=>{},maxQueue:1});c.capture({...event,stage:'arbitrary'});c.capture(event);c.capture(event);assert.equal(c.queue.length,1);assert.equal(c.dropped,1);});
+test('collector prevents concurrent flushes',async()=>{let resolve,calls=0;const c=new GuardianCollector({write:()=>{calls++;return new Promise(r=>resolve=r);}});c.capture(event);const first=c.flush();await c.flush();assert.equal(calls,1);resolve();await first;});
