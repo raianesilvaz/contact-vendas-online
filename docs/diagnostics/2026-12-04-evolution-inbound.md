@@ -12,7 +12,7 @@ Somente investigação e implementação isolada. Não implantar em main, não a
 - package.json e package-lock.json dessa fonte fixam baileys 7.0.0-rc.9. A imagem copia node_modules da imagem base; não houve leitura direta de package.json do container em execução. Confirmar no evento runtime_versions após implantação autorizada, sem reconectar sessões.
 - A versão 2.3.8 inclui um patch de ACK de status sobre rc.9; não é uma instalação pura do pacote npm. Não substituir dependências isoladamente.
 - Sucesso: WhatsApp message key 3A862F4ACA39BA08C1B0, recebido 17:54:07 BRT, resposta 17:54:43, ciclo 8315e5b2-5b29-4c86-85d4-c5cd5a29f8c8. LID com remoteJidAlt em formato telefônico sem o nono dígito. Nenhuma evidência de exclusão por origem do anúncio.
-- Falha informada às 18:46: telefone não encontrado em mensagens, contatos, chats, mapeamentos ou logs, com/sem nono dígito. Sem ID original/LID conhecido, não é possível vincular um erro criptográfico específico ao cliente.
+- Falha informada às 18:46: a busca inicial pelo telefone não encontrou a mensagem. Na revisão posterior, uma saída às 21:45:16 BRT revelou o LID do cliente final 7499. A evidência detalhada e os limites da associação estão abaixo; a mensagem recebida continua ausente do banco.
 - Cron 17:50–19:00 BRT: 837 execuções de sync e 837 de IA, sem falhas. Consulta a partir de 17:50: 30 mensagens privadas persistidas, todas vinculadas. Isso não mede mensagens que nunca chegaram ao banco.
 - Nos logs consultados do dia: 16 erros de descriptografia privada, 14 IDs únicos, quatro LIDs. Dois IDs foram persistidos posteriormente (na instância raiane); doze IDs de dois outros LIDs não foram localizados por key.id. Não confundir erro transitório recuperado com perda definitiva, nem assumir que esses LIDs pertencem ao patrocinado investigado.
 
@@ -76,3 +76,40 @@ Os testes locais simulam eventos e erros; não validam entrega real do WhatsApp 
 - 21 testes locais aprovados: 14 de diagnóstico (incluindo três origens simuladas) e sete de regressão do histórico. São cenários sintéticos; não houve envio, reenvio ou recuperação contra contas reais.
 - Build Docker completo aprovado no CI isolado do PR #109 (workflow Evolution diagnostic image checks, execução 47436959206). Não houve publicação de imagem nem execução da aplicação. A etapa adicional de leitura de versões usa container sem rede e entrypoint node, sem conexão com o WhatsApp.
 - Os logs novos são minimizados. O serviço upstream ainda contém logs legados verbose de payload; a instrumentação não habilita nível trace/debug e não equivale a uma auditoria completa desses logs legados.
+
+## Complemento da etapa 2 — evidências posteriores
+
+Janela dos avisos consultados: 04/12/2026 00:00 até 22:05 BRT. Nenhuma recuperação ou alteração em produção foi executada.
+
+### Cliente final 7499
+
+- Instância Patrocinado Jhon, b0f8f168-257a-44eb-9869-e89d9b805475.
+- LID 181295636320392@lid, associado ao telefone sem nono dígito pela mensagem de saída de 21:45:16 BRT. Uma saída não comprova recuperação nem cria atendimento por si só.
+- Às 18:49:02 BRT a Evolution recebeu messages.update, status 4, para a chave AC70DBE0FA3B6A163DA85EC628483E72, fromMe=false, nesse LID.
+- Em seguida registrou `Original message not found for update. Skipping.`. Busca exata por key.id em evolution.Message não encontrou o registro.
+- Isso comprova referência de protocolo a uma mensagem recebida desse cliente sem original persistido. Sem a chave exibida no telefone não é possível garantir que corresponda exatamente à mensagem relatada às 18:46. Não há payload original para atribuir um erro criptográfico específico.
+- Âncora disponível para histórico: saída 2A246BE14B1D446ED1B9 às 21:45:16 BRT. requestPlaceholderResend pode usar a chave recebida acima; fetchMessageHistory pode consultar o histórico anterior à âncora. Ambos dependem da resposta do aparelho e não garantem recuperação.
+- Não chamar esses mecanismos nesta etapa: uma recuperação pode persistir a mensagem e acionar o atendimento/IA existentes. Preparar operação administrativa direcionada, idempotente, com limite de uma solicitação e auditoria, para autorização separada. Não enviar comandos especiais como texto ao cliente, apagar sessões ou refazer pareamento.
+
+### Outros sinais de possível perda
+
+A busca completa pelo aviso encontrou 63 linhas. Excluindo saídas e grupos, há 50 IDs privados em sete LIDs. Um ID foi localizado posteriormente no banco; 49 permanecem ausentes em seis LIDs. Isso não equivale a 49 clientes ou atendimentos perdidos.
+
+| Grupo | IDs ausentes | Observação |
+| --- | ---: | --- |
+| LID 178421732798620 | 25 | Lote às 11:58 BRT; outras mensagens existem na instância raiane, diferente do patrocinado |
+| LID 101872362881177 | 20 | Lote às 18:01 BRT; sem outras mensagens localizadas pelo LID |
+| Cliente final 7499 | 1 | Referência recebida às 18:49; original ausente |
+| Telefone final 4169 | 1 | Referência recebida às 18:49; outra mensagem existe no patrocinado |
+| Telefone final 9416 | 1 | Referência às 21:45; existem outras mensagens no patrocinado |
+| Telefone final 1350 | 1 | Referência às 21:45; outra mensagem existe no patrocinado |
+
+Lotes podem envolver histórico, mensagens expiradas ou sincronização anterior: conferir com o aparelho antes de classificar perda de atendimento. O sétimo LID, telefone final 6095, teve seu ID localizado posteriormente, mostrando que o aviso isolado pode ser transitório. Não somar estes 49 aos 12 IDs de erros criptográficos sem deduplicação e identificação de instância.
+
+### Ajuste do plano de instrumentação
+
+Além dos estágios já implementados no PR, incluir na próxima revisão observação passiva de messages.update e correlação dos avisos de original ausente. Um update é evidência de status, não comprovação de conteúdo recebido/descriptografado. Comparar o ID com a persistência após janela de tolerância e separar recuperados de pendentes. Essa extensão ainda é proposta, não consta como teste aprovado do módulo atual.
+
+### Verificação da imagem e testes
+
+A execução CI 47437427110 concluiu o build e a leitura dos pacotes na imagem sem rede, sem iniciar a aplicação: Evolution 2.3.8 e Baileys 7.0.0-rc.9. A evidência confirma os pacotes da imagem fixada, sem executar comandos no container de produção. Os 21 testes e a validação CONTACT passaram. O PR #109 permanece rascunho, sem merge, publicação, restart ou mudança de configuração.
