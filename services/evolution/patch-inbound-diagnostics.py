@@ -4,17 +4,22 @@ root=Path('/src') if Path('/src/src').exists() else Path('/tmp/contact-evolution
 file=root/'src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts'
 patch=Path(__file__).parent
 shutil.copyfile(patch/'contact-inbound-diagnostics.cjs',root/'src/utils/contact-inbound-diagnostics.cjs')
+shutil.copyfile(patch/'contact-guardian-collector.cjs',root/'src/utils/contact-guardian-collector.cjs')
 s=file.read_text()
 def change(before,after):
  global s
  assert s.count(before)==1,(before[:100],s.count(before))
  s=s.replace(before,after)
-change("import { ContactHistory }", "import { InboundDiagnostics } from '@utils/contact-inbound-diagnostics.cjs';\nimport { ContactHistory }")
+change("import { ContactHistory }", "import { getGuardianCollector } from '@utils/contact-guardian-collector.cjs';\nimport { InboundDiagnostics } from '@utils/contact-inbound-diagnostics.cjs';\nimport { ContactHistory }")
 change('  private contactHistoryCoordinator: any;', '''  private contactInboundDiagnostic: any;
   private contactDiagnostics() {
     if (!this.contactInboundDiagnostic) this.contactInboundDiagnostic = new InboundDiagnostics({
       instanceId: this.instanceId,
       enabled: process.env.CONTACT_INBOUND_DIAGNOSTICS === '1',
+      ...(process.env.CONTACT_GUARDIAN_MONITOR === '1' ? {
+        emit: line => { console.info(line); getGuardianCollector(this.prismaRepository).capture(line); },
+        checkOriginal: async key => !!(await this.prismaRepository.message.findFirst({where:{instanceId:this.instanceId,key:{path:['id'],equals:key.id}},select:{id:true}})),
+      } : {}),
       ...(process.env.CONTACT_DIAGNOSTIC_HMAC_KEY?.length >= 32 ? {key: process.env.CONTACT_DIAGNOSTIC_HMAC_KEY} : {}),
     });
     return this.contactInboundDiagnostic;

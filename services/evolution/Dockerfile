@@ -5,7 +5,7 @@ RUN apk add --no-cache git python3
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/EvolutionAPI/evolution-api.git && git fetch --depth 1 origin 182c255ae351ff31043d7d6b872799b809338c42 && git checkout FETCH_HEAD
 COPY --from=original /evolution/node_modules /src/node_modules
-COPY contact-history.cjs patch-source.py contact-inbound-diagnostics.cjs patch-inbound-diagnostics.py /patch/
+COPY contact-history.cjs patch-source.py contact-inbound-diagnostics.cjs contact-guardian-collector.cjs patch-inbound-diagnostics.py /patch/
 RUN python3 /patch/patch-source.py && python3 /patch/patch-inbound-diagnostics.py && npm run build
 FROM original
 COPY --from=builder /src/dist /evolution/dist

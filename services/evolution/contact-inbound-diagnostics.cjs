@@ -8,8 +8,8 @@ const PROCESS_KEY=randomBytes(32).toString('hex');
 const ERROR_CODES=[['no matching sessions','session_mismatch'],['no session record','session_missing'],['no session found','session_missing'],['bad mac','bad_mac'],['invalid prekey','invalid_prekey'],['message absent','message_absent'],['failed to decrypt','decrypt_failed']];
 const classify=value=>{const text=String(value||'').toLowerCase();return ERROR_CODES.find(([fragment])=>text.includes(fragment))?.[1]||'unknown';};
 class InboundDiagnostics {
- constructor({instanceId,enabled=false,key=PROCESS_KEY,emit=line=>console.info(line),now=Date.now,maxPending=5000,gapMs=60000}={}){
-  this.instanceId=String(instanceId||'');this.enabled=enabled;this.secret=key;this.emit=emit;this.now=now;this.maxPending=maxPending;this.gapMs=gapMs;this.pending=new Map();this.bootstrap=new Map();this.counts={};
+ constructor({instanceId,enabled=false,key=PROCESS_KEY,emit=line=>console.info(line),now=Date.now,maxPending=5000,gapMs=60000,checkOriginal}={}){
+  this.checkOriginal=checkOriginal;this.originalChecks=0;this.instanceId=String(instanceId||'');this.enabled=enabled;this.secret=key;this.emit=emit;this.now=now;this.maxPending=maxPending;this.gapMs=gapMs;this.pending=new Map();this.bootstrap=new Map();this.counts={};
  }
  hash(value){return typeof value==='string'&&value?createHmac('sha256',this.secret).update(this.instanceId+'\0'+value).digest('hex').slice(0,24):undefined;}
  meta(message={}){const k=message.key||{},jid=k.remoteJid||'';return {message_id:this.hash(k.id),jid_hash:this.hash(jid),jid_kind:jid.endsWith('@lid')?'lid':jid.endsWith('@s.whatsapp.net')?'phone':jid.endsWith('@g.us')?'group':'other',alt_jid_hash:this.hash(k.remoteJidAlt),from_me:typeof k.fromMe==='boolean'?k.fromMe:undefined};}
@@ -42,7 +42,12 @@ class InboundDiagnostics {
  loggerRecord(args){if(!this.enabled)return;try{const obj=args.find(x=>x&&typeof x==='object'&&(x.key||x.err));if(!obj?.key)return;
   const code=classify(obj.err?.message||obj.msg);if(code!=='unknown')this.record('decrypt_error',{key:obj.key},{error_code:code,outcome:'failed'});
  }catch{}}
- updates(payload){if(!this.enabled)return;try{for(const item of payload||[])this.record('message_update',{key:item.key},{receipt_status:Number.isInteger(item.update?.status)?item.update.status:undefined});}catch{}}
+ updates(payload){if(!this.enabled)return;try{for(const item of payload||[]){const m={key:item.key};this.record('message_update',m,{receipt_status:Number.isInteger(item.update?.status)?item.update.status:undefined});
+  if(this.checkOriginal&&item.key?.fromMe===false&&typeof item.key.id==='string'&&item.key.id.length<=200&&/^\d+@(lid|s\.whatsapp\.net)$/.test(item.key.remoteJid||'')){
+   if(this.originalChecks>=10){this.record('original_check_error',m,{error_code:'check_capacity'});continue;}this.originalChecks++;
+   Promise.resolve().then(()=>this.checkOriginal(item.key)).then(found=>{if(!found)this.record('original_absent',m,{outcome:'missing_at_status_update'});}).catch(()=>this.record('original_check_error',m,{error_code:'read_failed'})).finally(()=>this.originalChecks--);
+  }
+ }}catch{}}
  async persist(message,work){try{const result=await work();this.record('persisted',message,{outcome:'saved'});return result;}catch(error){this.record('persistence_error',message,{outcome:'failed',error_code:'database_write_failed'});throw error;}}
  sweep(){if(!this.enabled)return;try{for(const [jid,item] of this.bootstrap){if(!item.reported&&this.now()-item.at>=this.gapMs){item.reported=true;this.emit(JSON.stringify({schema:1,component:'contact_inbound',at:new Date(this.now()).toISOString(),instance_id:this.instanceId,stage:'bootstrap_without_message',jid_hash:jid}));}if(this.now()-item.at>15*60*1000)this.bootstrap.delete(jid);}
  for(const item of this.pending.values()){
