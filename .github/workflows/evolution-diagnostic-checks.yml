@@ -15,9 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test services/evolution/test/inbound-diagnostics.test.cjs tests/whatsapp-history.test.js
+      - run: node --test services/evolution/test/*.test.cjs tests/whatsapp-history.test.js
       # Build only. No registry push, production credentials, deployment or WhatsApp connection.
       - run: docker build --tag contact-evolution-diagnostic:ci services/evolution
+      - name: Run fixture suite with no network and read-only checkout
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp --mount type=bind,source="$GITHUB_WORKSPACE",target=/checks,readonly --workdir /checks --entrypoint node contact-evolution-diagnostic:ci --test services/evolution/test/inbound-diagnostics.test.cjs services/evolution/test/guardian-sandbox.test.cjs tests/whatsapp-history.test.js
       - name: Read immutable image package versions without network or app startup
         run: |
           docker run --rm --network none --entrypoint node contact-evolution-diagnostic:ci -e 'const fs=require("node:fs");const evolution=JSON.parse(fs.readFileSync("/evolution/package.json","utf8")).version;const baileys=JSON.parse(fs.readFileSync("/evolution/node_modules/baileys/package.json","utf8")).version;console.log(JSON.stringify({evolution,baileys}));if(evolution!=="2.3.8"||baileys!=="7.0.0-rc.9")process.exit(1);'

@@ -18,10 +18,11 @@ class InboundDiagnostics {
   try{const meta=this.meta(message);this.counts[stage]=(this.counts[stage]||0)+1;
    const safe={schema:1,component:'contact_inbound',at:new Date(this.now()).toISOString(),instance_id:this.instanceId,stage,...meta};
    // Explicit allowlist: no raw payload, tokens, URLs, exception text or stack.
-   for(const field of ['outcome','error_code','event_type','has_message','stub_type','origin','count','version'])if(extra[field]!==undefined)safe[field]=extra[field];
+   for(const field of ['outcome','error_code','event_type','has_message','stub_type','origin','count','version','receipt_status'])if(extra[field]!==undefined)safe[field]=extra[field];
    this.emit(JSON.stringify(safe));
    if(stage==='upsert_received'){this.bootstrap.delete(meta.jid_hash);this.bootstrap.delete(meta.alt_jid_hash);}
    const id=meta.message_id;if(meta.from_me===true){if(id)this.pending.delete(id);return;}if(!id||meta.jid_kind==='group'||stage==='history_received')return;
+   if(stage==='message_update')return;
    const terminal=stage==='persisted'||stage==='duplicate'||(stage==='filtered'&&['edit_event','event_type'].includes(extra.outcome));
    if(terminal){this.pending.delete(id);return;}
    if(!this.pending.has(id)){
@@ -41,6 +42,7 @@ class InboundDiagnostics {
  loggerRecord(args){if(!this.enabled)return;try{const obj=args.find(x=>x&&typeof x==='object'&&(x.key||x.err));if(!obj?.key)return;
   const code=classify(obj.err?.message||obj.msg);if(code!=='unknown')this.record('decrypt_error',{key:obj.key},{error_code:code,outcome:'failed'});
  }catch{}}
+ updates(payload){if(!this.enabled)return;try{for(const item of payload||[])this.record('message_update',{key:item.key},{receipt_status:Number.isInteger(item.update?.status)?item.update.status:undefined});}catch{}}
  async persist(message,work){try{const result=await work();this.record('persisted',message,{outcome:'saved'});return result;}catch(error){this.record('persistence_error',message,{outcome:'failed',error_code:'database_write_failed'});throw error;}}
  sweep(){if(!this.enabled)return;try{for(const [jid,item] of this.bootstrap){if(!item.reported&&this.now()-item.at>=this.gapMs){item.reported=true;this.emit(JSON.stringify({schema:1,component:'contact_inbound',at:new Date(this.now()).toISOString(),instance_id:this.instanceId,stage:'bootstrap_without_message',jid_hash:jid}));}if(this.now()-item.at>15*60*1000)this.bootstrap.delete(jid);}
  for(const item of this.pending.values()){
@@ -48,10 +50,10 @@ class InboundDiagnostics {
   if(this.now()-item.at>15*60*1000)this.pending.delete(item.meta.message_id);
  }this.emit(JSON.stringify({schema:1,component:'contact_inbound',at:new Date(this.now()).toISOString(),instance_id:this.instanceId,stage:'heartbeat',pending:this.pending.size,counts:{...this.counts}}));}catch{}}
  bind(socket){if(!this.enabled)return;try{this.record('runtime_versions',{}, {version:runtimeVersions()});
-  const raw=node=>this.stanza(node),upsert=p=>this.upsert(p),history=p=>{for(const m of p?.messages||[])this.record('history_received',m,{has_message:!!m.message});};
-  socket.ws.on('CB:message',raw);socket.ws.on('CB:notification',raw);socket.ev.on('messages.upsert',upsert);socket.ev.on('messaging-history.set',history);
+  const raw=node=>this.stanza(node),upsert=p=>this.upsert(p),updates=p=>this.updates(p),history=p=>{for(const m of p?.messages||[])this.record('history_received',m,{has_message:!!m.message});};
+  socket.ws.on('CB:message',raw);socket.ws.on('CB:notification',raw);socket.ev.on('messages.upsert',upsert);socket.ev.on('messages.update',updates);socket.ev.on('messaging-history.set',history);
   const timer=setInterval(()=>this.sweep(),30000);timer.unref?.();
-  const cleanup=()=>{clearInterval(timer);socket.ws.off?.('CB:message',raw);socket.ws.off?.('CB:notification',raw);socket.ev.off?.('messages.upsert',upsert);socket.ev.off?.('messaging-history.set',history);socket.ev.off?.('connection.update',connection);};
+  const cleanup=()=>{clearInterval(timer);socket.ws.off?.('CB:message',raw);socket.ws.off?.('CB:notification',raw);socket.ev.off?.('messages.upsert',upsert);socket.ev.off?.('messages.update',updates);socket.ev.off?.('messaging-history.set',history);socket.ev.off?.('connection.update',connection);};
   const connection=update=>{if(update.connection==='close')cleanup();};socket.ev.on('connection.update',connection);return cleanup;
  }catch{}}
 }

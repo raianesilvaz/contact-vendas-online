@@ -108,8 +108,29 @@ Lotes podem envolver histórico, mensagens expiradas ou sincronização anterior
 
 ### Ajuste do plano de instrumentação
 
-Além dos estágios já implementados no PR, incluir na próxima revisão observação passiva de messages.update e correlação dos avisos de original ausente. Um update é evidência de status, não comprovação de conteúdo recebido/descriptografado. Comparar o ID com a persistência após janela de tolerância e separar recuperados de pendentes. Essa extensão ainda é proposta, não consta como teste aprovado do módulo atual.
+Além dos estágios já implementados no PR, incluir na próxima revisão observação passiva de messages.update e correlação dos avisos de original ausente. Um update é evidência de status, não comprovação de conteúdo recebido/descriptografado. Comparar o ID com a persistência após janela de tolerância e separar recuperados de pendentes. A observação passiva de messages.update foi implementada e testada na etapa isolada seguinte; a reconciliação automática com o banco permanece proposta.
 
 ### Verificação da imagem e testes
 
 A execução CI 47437427110 concluiu o build e a leitura dos pacotes na imagem sem rede, sem iniciar a aplicação: Evolution 2.3.8 e Baileys 7.0.0-rc.9. A evidência confirma os pacotes da imagem fixada, sem executar comandos no container de produção. Os 21 testes e a validação CONTACT passaram. O PR #109 permanece rascunho, sem merge, publicação, restart ou mudança de configuração.
+
+## Etapa 3 — testes isolados e base do Guardião
+
+Autorização: testes isolados do PR #109; preservar versões e não publicar/reiniciar/desconectar produção.
+
+- Instrumentação: 17 testes de recepção, erros de descriptografia classificados, descarte, duplicidade, persistência com sucesso/falha, privacidade, limite de memória, limpeza de listeners e updates de status. O update não cria alarme de conteúdo recebido nem declara persistência.
+- Recuperação: novo contact-guardian-sandbox.cjs, deliberadamente fora do Dockerfile e sem conexão com a Evolution. Aceita exclusivamente adaptadores de fixtures criados pelo próprio módulo; recusa socket/adaptador arbitrário. Prepara contratos de placeholder e histórico com âncora em milissegundos. Nenhuma chamada real ao WhatsApp.
+- Quarentena: recuperação apenas em memória, aiEligible=false, sem dependências de banco, message_links, webhook, fila ou IA. Idempotência por instância/JID/ID; tentativas concorrentes compartilham uma solicitação; capacidade limitada; rejeição de grupos e saídas. Não existe ação de liberar para atendimento. Não é um bloqueio de IA de produção: ele garante isolamento dos testes deste módulo.
+- Guardião: verificação dirigida por tick e relógio injetado, intervalo 180.000 ms, sem sobreposição, falha do coletor reportada como monitoring_unavailable. Não instala cron nem timer, não solicita recuperação automaticamente e não consulta produção. O probe atual é simulado.
+- Validação local: 35 testes aprovados (17 instrumentação, 11 recuperação/Guardião, 7 regressão de histórico). Testes não substituem a descriptografia real do Baileys: os erros são simulados. Facebook/Instagram/WhatsApp também usam fixtures, sem anúncios reais.
+
+### Limitações e próximos passos
+
+1. Implementar coletor/armazenamento de metadados e probe real com privilégio somente leitura, cursor por instância, deduplicação e comparação de original ausente versus persistência tardia. O mapa atual de diagnóstico é volátil; reinício perde correlações pendentes.
+2. Executar o mesmo conjunto em ambiente sem rede e validar o build da imagem fixa no CI do PR; nenhum segredo de produção é necessário.
+3. Para recuperação real sem IA, usar uma Evolution de homologação e banco isolado sem cron/consumidor/webhook/credenciais de IA da Contact. Observar apenas o evento no socket real de produção não impediria o handler original de gravar e acionar atendimento: não conectar este sandbox à produção como atalho.
+4. Definir porta de entrada administrativa autenticada, política de TTL da quarentena persistente e autorização explícita de liberação. Não modificar os fluxos de atendimento nesta etapa.
+5. Agendador de três minutos fica para implantação autorizada: lock distribuído com lease, cursor persistente, timeout e heartbeat. O tick local valida intervalo e não sobreposição em um processo; não garante exclusão entre réplicas.
+6. Integrar Saúde do sistema com estados pendente/recuperado/indisponível e trilha de evidências. Só então validar Facebook, Instagram e WhatsApp em linha de homologação.
+
+Nenhuma mensagem do cliente final 7499 foi recuperada ou enviada à IA nesta etapa. Nenhuma versão, sessão, regra de negócio ou configuração de produção foi alterada.
