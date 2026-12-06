@@ -159,6 +159,9 @@
 .ad-card a{font-size:12px;font-weight:600;color:#1877f2;text-decoration:none;align-self:flex-start}
 .ad-card a:hover{text-decoration:underline}
 .queue-tab small .wait-count{display:inline-block;min-width:16px;padding:0 4px;border-radius:999px;background:#f59e0b;color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center}
+.queue-note:empty{display:none}
+.queue-tabs{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.8fr) minmax(0,1fr)!important}
+.queue-tab{padding-left:2px;padding-right:2px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -286,7 +289,7 @@ function renderList() {
  $('mine-count').textContent=loading()||loadError()?'—':String(mine.length);
  $('ai-count').innerHTML=loading()||loadError()?'—':countMarkup(ai);
  $('all-count').textContent=String(threads.length);
- $('queue-note').textContent=activeQueue==='billing'?'Cobranças (Evolution): atendimento da IA de cobrança e conversas aguardando atendente.':activeQueue==='ai'?'Anúncios (API oficial): atendimento da IA de vendas e pedidos aguardando atendente.':activeQueue==='all'?'Todos os atendimentos ativos.':'Atendimentos sob sua responsabilidade.';
+ $('queue-note').textContent='';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
  if(syncFailed&&hasSnapshot)$('queue-note').textContent='Conexão instável. Conversas preservadas; tentando reconectar automaticamente.';
  if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
