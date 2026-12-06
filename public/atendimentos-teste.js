@@ -195,7 +195,7 @@
               recentByChat[jid]=msgs;
               const latest=msgs[msgs.length-1];
               const lastOut=msgs.map(m=>m.direction).lastIndexOf('out');
-              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:[],instanceLabel:'API oficial · '+c.instance_label,cycleId:c.cycle_id,canAdminClaim:isAdmin,cycleStatus:c.status==='human'?'human':'ai',aiFinished:false,mine:c.mine===true,ownerName:c.owner_name||'',unreadCount:msgs.slice(lastOut+1).filter(m=>m.direction==='in').length});
+              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[],instanceLabel:'API oficial · '+c.instance_label,cycleId:c.cycle_id,canAdminClaim:isAdmin,cycleStatus:c.status==='human'?'human':'ai',aiFinished:false,mine:c.mine===true,ownerName:c.owner_name||'',unreadCount:msgs.slice(lastOut+1).filter(m=>m.direction==='in').length});
             }
           }
         }catch{}
