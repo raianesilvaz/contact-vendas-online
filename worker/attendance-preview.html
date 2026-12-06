@@ -158,6 +158,7 @@
 .ad-card p{margin:0;color:#3d4f61;white-space:pre-line;max-height:4.2em;overflow:hidden}
 .ad-card a{font-size:12px;font-weight:600;color:#1877f2;text-decoration:none;align-self:flex-start}
 .ad-card a:hover{text-decoration:underline}
+.queue-tab small .wait-count{display:inline-block;min-width:16px;padding:0 4px;border-radius:999px;background:#f59e0b;color:#fff;font-size:10px;font-weight:800;line-height:16px;text-align:center}
 </style>
 </head>
 <body>
@@ -176,7 +177,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="waiting" aria-pressed="false">Fila<small id="waiting-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -274,14 +275,18 @@ function ageMarkup(p){const a=ageInfo(p.openedAt);return a?'<span class="channel
 function updateAges(){document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
 const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'&&!p.aiFinished?'ai':'waiting';
 function renderList() {
- const mine=threads.filter(p=>p.mine===true), ai=threads.filter(p=>p.cycleStatus==='ai');
- const waiting=threads.filter(p=>p.cycleStatus==='waiting'||(p.cycleStatus==='ai'&&p.aiFinished));
- const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='waiting'?waiting:ai;
- $('waiting-count').textContent=loading()||loadError()?'—':String(waiting.length);
+ const isWaiting=p=>p.cycleStatus==='waiting'||(p.cycleStatus==='ai'&&p.aiFinished===true);
+ const waitingFirst=list=>[...list.filter(isWaiting),...list.filter(p=>!isWaiting(p))];
+ const mine=threads.filter(p=>p.mine===true);
+ const billing=waitingFirst(threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human'));
+ const ai=waitingFirst(threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human'));
+ const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
+ const countMarkup=list=>{const w=list.filter(isWaiting).length;return String(list.length)+(w?' <span class="wait-count" title="'+w+' aguardando atendente" aria-label="'+w+' aguardando atendente">'+w+'</span>':'');};
+ $('billing-count').innerHTML=loading()||loadError()?'—':countMarkup(billing);
  $('mine-count').textContent=loading()||loadError()?'—':String(mine.length);
- $('ai-count').textContent=loading()||loadError()?'—':String(ai.length);
+ $('ai-count').innerHTML=loading()||loadError()?'—':countMarkup(ai);
  $('all-count').textContent=String(threads.length);
- $('queue-note').textContent=activeQueue==='waiting'?'Atendimentos aguardando uma atendente assumir.':activeQueue==='ai'?'Atendimentos da IA e conversas aguardando um atendente assumir.':activeQueue==='all'?'Todos os atendimentos ativos.':'Atendimentos sob sua responsabilidade.';
+ $('queue-note').textContent=activeQueue==='billing'?'Cobranças (Evolution): atendimento da IA de cobrança e conversas aguardando atendente.':activeQueue==='ai'?'Anúncios (API oficial): atendimento da IA de vendas e pedidos aguardando atendente.':activeQueue==='all'?'Todos os atendimentos ativos.':'Atendimentos sob sua responsabilidade.';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
  if(syncFailed&&hasSnapshot)$('queue-note').textContent='Conexão instável. Conversas preservadas; tentando reconectar automaticamente.';
  if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
@@ -290,7 +295,7 @@ function renderList() {
  const digits=query.replace(/\D/g,'');
  $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="thread-tags"><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span><span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(ownerLabel(person))}</span>${ageMarkup(person)}${labelMarkup(person)}</span></span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
- ).join('')||`<div class="empty"><strong>${activeQueue==='waiting'?'Nenhum atendimento na fila':activeQueue==='ai'?'Nenhuma conversa na IA':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
+ ).join('')||`<div class="empty"><strong>${activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
 }
 function summaryMarkup(body) {
  const text=String(body||'');
@@ -463,7 +468,7 @@ function renderChat() {
    chatEpoch++;
    const updated={...person,mine:false,cycleStatus:'ai',ownerName:''};
    threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
-   activeQueue='ai';selected=updated;messages=recentByChat[updated.jid]||[];
+   activeQueue=person.channel==='meta'?'ai':'billing';selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento devolvido à fila IA.');
   }catch(error){notify(error.message);button.disabled=false;}
   finally{refresh();}
