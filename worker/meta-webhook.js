@@ -3,6 +3,7 @@
 //   POST /api/meta/webhook  -> valida a assinatura, grava o evento e processa no banco
 // Segredos (Cloudflare): META_APP_SECRET, META_VERIFY_TOKEN, SUPABASE_SECRET_KEY.
 // Via Datafy: DATAFY_WEBHOOK_SECRET (whsec_... da aba Webhooks do número). O payload é o mesmo da Meta.
+import {inboundMessages, runMetaAi} from './meta-ai.js';
 const MAX_BODY_BYTES = 1024 * 1024;
 const encoder = new TextEncoder();
 const text = (status, body) => new Response(body, {status, headers: {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'}});
@@ -50,7 +51,7 @@ export async function verifyDatafySignature(rawBody, header, timestamp, secret, 
   return crypto.subtle.verify('HMAC', key, hexToBytes(hex), signed);
 }
 
-export async function metaWebhook(request, env, fetchApi = fetch) {
+export async function metaWebhook(request, env, fetchApi = fetch, ctx = null) {
   const url = new URL(request.url);
 
   if (request.method === 'GET') {
@@ -97,6 +98,10 @@ export async function metaWebhook(request, env, fetchApi = fetch) {
   if (!response.ok) return json(503, {error: 'Database error'});
 
   const result = await response.json().catch(() => null);
+  // Mensagem nova de cliente: a IA do canal responde depois de confirmar o recebimento.
+  if (result?.ok && Number(result.messages_new) > 0 && ctx?.waitUntil) {
+    ctx.waitUntil(runMetaAi(inboundMessages(payload), env, fetchApi).catch(() => {}));
+  }
   // ok:false = evento ja gravado com o erro (reprocessavel); responder 200 evita reenvio infinito.
   return json(200, {ok: true, stored: Boolean(result?.event_id), processed: Boolean(result?.ok)});
 }

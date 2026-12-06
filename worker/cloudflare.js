@@ -9,14 +9,14 @@ import { attendancePreview } from './attendance-preview.js';
 import { metaWebhook } from './meta-webhook.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (path === '/api/agents/billing/dispatch') return billingDispatch(request, env);
     if (path === '/api/agents/attendance/reply') return attendanceAi(request, env);
     if (path === '/api/agents/tools/test') return agentTools(request, env);
     if (path === '/api/openai/health') return openaiHealth(request, env);
     if (path === '/api/evolution/health') return evolutionHealth(request, env);
-    if (path === '/api/meta/webhook') return metaWebhook(request, env);
+    if (path === '/api/meta/webhook') return metaWebhook(request, env, fetch, ctx);
     if (path === '/api/contact-ai/help') return contactAiHelp(request, env);
     if (path === '/api/atendimentos-teste') {
       return attendancePreview(request, attendanceMarkup, {
