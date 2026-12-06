@@ -53,6 +53,14 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       if(input.action==='restore'){readRestore=true;endpoint='/chat/restoreHistory/'+encodeURIComponent(name);method='POST';body=JSON.stringify({statusOnly:input.statusOnly===true});}
       else if(input.action==='history'){if(profile.role!=='admin'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});activeCycles=(await q.json()).filter(c=>c.instance_name===name);}readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
       else if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
+      else if(input.action==='qr'){
+        // Só busca o QR se a conexão está em andamento NA MEMÓRIA da Evolution; nunca abre conexão nova.
+        const st=await fetchApi('https://contact-evolution.onrender.com/instance/connectionState/'+encodeURIComponent(name),{headers:{apikey:env.EVOLUTION_API_KEY,Accept:'application/json'},redirect:'manual',signal:controller.signal});
+        if(!st.ok)return reply(502,{error:'Evolution retornou HTTP '+st.status+'.'});
+        const state=String((await st.json().catch(()=>({})))?.instance?.state||'');
+        if(state!=='connecting')return reply(200,{ok:true,state,qr:null});
+        endpoint='/instance/connect/'+encodeURIComponent(name);
+      }
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
       else if(input.action==='delete'){endpoint='/instance/delete/'+encodeURIComponent(name);method='DELETE';}
