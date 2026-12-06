@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inboundMessages, runMetaAi} from '../worker/meta-ai.js';
+import {inboundMessages, runMetaAi, withAdContext} from '../worker/meta-ai.js';
 import {metaWebhook} from '../worker/meta-webhook.js';
 import {DATAFY_BASE} from '../worker/meta-send.js';
 
@@ -116,4 +116,19 @@ test('webhook: responde 200 na hora e agenda a IA só quando há mensagem nova',
     assert.equal(scheduled.length, expected);
     await Promise.all(scheduled);
   }
+});
+
+test('anúncio de origem vai para a IA como conhecimento; sem anúncio nada muda', async () => {
+  assert.equal(withAdContext(agent, null), agent);
+  const withAd = withAdContext({...agent, knowledge: 'Base'}, {headline: 'Internet 600 megas', body: 'Plano  Premium\n+ Globoplay'});
+  assert.match(withAd.knowledge, /^Base\n\n/);
+  assert.match(withAd.knowledge, /Título: "Internet 600 megas"/);
+  assert.match(withAd.knowledge, /Texto: "Plano Premium \+ Globoplay"/);
+  const {api, calls} = fake({
+    start: () => ({reply: true, message_id: 'm2', agent_id: 'a1', agent, messages: [{direction: 'in', body: 'Oi'}], ad: {headline: 'Promo 600 megas'}}),
+    model: {action: 'reply', message: 'Oi!', summary: '', reason: '', details: emptyDetails},
+    datafy: () => Response.json({messages: [{id: 'wamid.RESPOSTAIA999'}]}),
+  });
+  await runMetaAi([inboundMessages(payload)[1]], env, api, noWait);
+  assert.match(calls.find(c => c.url.includes('openai')).body.instructions, /Promo 600 megas/);
 });
