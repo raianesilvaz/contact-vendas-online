@@ -100,7 +100,7 @@
           return;
         }
         if(action==='recordStart'){
-          if(metaCycles.has(payload?.cycleId))throw Error('O envio pelo canal oficial da Meta será liberado junto com o número brasileiro.');
+          if(metaCycles.has(payload?.cycleId))throw Error('Por enquanto, o canal oficial envia só texto.');
           if(recording)throw Error('Já existe uma gravação.');
           const rec={cycleId:payload?.cycleId};recording=rec;
           try{
@@ -132,7 +132,8 @@
           if(!res.ok)throw Error(value.error||'Falha na Evolution.');
           return value;
         };
-        if((action==='image'||action==='send')&&metaCycles.has(payload?.cycleId))throw Error('O envio pelo canal oficial da Meta será liberado junto com o número brasileiro.');
+        if(action==='image'&&metaCycles.has(payload?.cycleId))throw Error('Imagens do canal oficial ainda não estão disponíveis.');
+        if(action==='send'&&metaCycles.has(payload?.cycleId)){if(payload?.media)throw Error('Por enquanto, o canal oficial envia só texto.');const sent=await call({action:'meta_send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message});if(!signedOut)reply({value:sent});return;}
         if(action==='image'){const value=await call({action:'image',cycleId:payload?.cycleId,id:payload?.id});if(!signedOut)reply({value});return;}
         if(action==='send'){
           const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});
