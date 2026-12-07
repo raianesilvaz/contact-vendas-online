@@ -141,7 +141,9 @@
           return;
         }
         // Read durable linked messages through the same authorized active queue.
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_stored_snapshot');
+        // Só a conversa aberta vem com o histórico completo; as outras vêm com a última mensagem (fila leve).
+        const openCycle=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload?.cycleId||'')?payload.cycleId:null;
+        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_snapshot',{p_cycle_id:openCycle});
         if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar as conversas salvas.');
         const recentByChat=Object.create(null);
         for(const c of queue)recentByChat[c.instance_name+'|'+c.jid]=(c.messages||[]).slice().sort((a,b)=>a.at-b.at);
@@ -157,38 +159,26 @@
           recentByChat[jid]=recent;
           const previous={name:c.name,phone:c.phone};
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,full:c.full===true,unreadCount:Number(c.unread)||0,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
-        const selectedCycle=active.find(c=>c.jid===payload?.jid);
+        const selectedCycle=active.find(c=>c.jid===payload?.jid&&c.full);
         if(selectedCycle&&payload?.visible===true){
           const rows=incoming(selectedCycle).map(message_id=>({user_id:data.session.user.id,cycle_id:selectedCycle.cycleId,message_id}));
           if(rows.length){const {error}=await readTable.upsert(rows,{onConflict:'user_id,cycle_id,message_id',ignoreDuplicates:true});if(error)throw Error('Não foi possível registrar a leitura.');}
+          selectedCycle.unreadCount=0;
         }
-        // Leituras de todas as conversas em poucas consultas (antes era uma consulta por conversa).
-        const seenByCycle=new Map();
-        const withIncoming=active.filter(c=>incoming(c).length).map(c=>c.cycleId);
-        for(let i=0;i<withIncoming.length;i+=50){
-          const batch=withIncoming.slice(i,i+50);
-          for(let from=0;;from+=1000){
-            const {data:seen,error}=await window.supabaseClient.from('contact_attendance_read_receipts').select('cycle_id,message_id').eq('user_id',data.session.user.id).in('cycle_id',batch).order('cycle_id').order('message_id').range(from,from+999);
-            if(error)throw Error('Não foi possível consultar as leituras.');
-            for(const r of seen||[]){if(!seenByCycle.has(r.cycle_id))seenByCycle.set(r.cycle_id,new Set());seenByCycle.get(r.cycle_id).add(String(r.message_id));}
-            if(!seen||seen.length<1000)break;
-          }
-        }
-        for(const c of active){const seen=seenByCycle.get(c.cycleId);c.unreadCount=incoming(c).filter(id=>!seen?.has(id)).length;}
         if(payload?.jid){
           const cycle=active.find(c=>c.jid===payload.jid);
-          if(cycle){
+          if(cycle?.full){
             const {data:notes,error:notesError}=await window.supabaseClient.rpc('contact_attendance_ai_notes',{p_id:cycle.cycleId});
             if(notesError)throw Error('Não foi possível carregar as notas internas.');
             recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal'}))].sort((a,b)=>a.at-b.at);
           }
         }
         try{
-          const {data:metaRows,error:metaError}=await window.supabaseClient.rpc('meta_attendance_snapshot');
+          const {data:metaRows,error:metaError}=await window.supabaseClient.rpc('meta_attendance_queue_snapshot',{p_cycle_id:openCycle});
           if(!metaError&&Array.isArray(metaRows)){
             metaCycles.clear();
             for(const c of metaRows){
@@ -197,12 +187,11 @@
               const msgs=(c.messages||[]).map(m=>({id:m.id,body:m.body||'',at:Number(m.at),direction:m.direction==='out'?'out':'in',status:m.status||null,error:m.errorTitle||null}));
               recentByChat[jid]=msgs;
               const latest=msgs[msgs.length-1];
-              const lastOut=msgs.map(m=>m.direction).lastIndexOf('out');
-              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[],instanceLabel:String(c.instance_label||'API oficial').slice(0,40),ad:c.ad&&typeof c.ad==='object'?c.ad:null,windowExpiresAt:Date.parse(c.service_window_expires_at),handoff:c.handoff&&typeof c.handoff==='object'?c.handoff:null,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,channel:'meta',cycleStatus:c.status==='human'&&c.assigned!==false?'human':'ai',aiFinished:c.status==='human'&&c.assigned===false,mine:c.mine===true,ownerName:c.owner_name||'',unreadCount:msgs.slice(lastOut+1).filter(m=>m.direction==='in').length});
+              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[],instanceLabel:String(c.instance_label||'API oficial').slice(0,40),ad:c.ad&&typeof c.ad==='object'?c.ad:null,windowExpiresAt:Date.parse(c.service_window_expires_at),handoff:c.handoff&&typeof c.handoff==='object'?c.handoff:null,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,channel:'meta',cycleStatus:c.status==='human'&&c.assigned!==false?'human':'ai',aiFinished:c.status==='human'&&c.assigned===false,mine:c.mine===true,ownerName:c.owner_name||'',full:c.full===true,unreadCount:Number(c.unread)||0});
             }
           }
         }catch{}
-        if(!signedOut)reply({value:{status:'connected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.map(c=>[c.jid,recentByChat[c.jid]]))}});
+        if(!signedOut)reply({value:{status:'connected',conversations:active.sort((a,b)=>b.at-a.at),messages:recentByChat[payload?.jid]||[],recentByChat:Object.fromEntries(active.filter(c=>c.full).map(c=>[c.jid,recentByChat[c.jid]]))}});
       } catch (error) {
         reply({error:error.message||'Não foi possível consultar a Evolution.'});
       }
