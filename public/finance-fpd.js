@@ -20,7 +20,7 @@
   const fileInput=dialog.querySelector('input'),status=dialog.querySelector('[role=status]'),results=dialog.querySelector('.finance-fpd-results'),apply=dialog.querySelector('.fpd-apply');
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const br=v=>v?v.split('-').reverse().join('/'):'—';
-  let records=[],preview=null,fileName='',busy=false,requestId=null,pendingPayload=null;
+  let records=[],preview=null,fileName='',busy=false,requestId=null,pendingPayload=null,finished=false;
   function message(text,error=false){status.textContent=text;status.classList.toggle('error',error)}
   function setBusy(value){busy=value;fileInput.disabled=value;dialog.querySelectorAll('[data-close]').forEach(b=>b.disabled=value);apply.disabled=value||!results.querySelector('input:checked');results.querySelectorAll('input').forEach(e=>e.disabled=value)}
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
@@ -35,7 +35,7 @@
   dialog.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{if(!busy)dialog.close()});entry.onclick=()=>{dialog.showModal();history().catch(()=>{dialog.querySelector('.finance-fpd-history').textContent='Não foi possível consultar o histórico.'})};
   async function rpc(rows,commit){const {data,error}=await window.supabaseClient.rpc('finance_import_fpd_payments',{p_file_name:fileName,p_records:rows,p_apply:commit,p_request_id:commit?requestId:null});if(error)throw Error(error.message);return data;}
   function render(data,done=false){
-    preview=data;const counts=data.counts||{};
+    preview=data;finished=done;const closeButton=dialog.querySelector('footer [data-close]');closeButton.textContent=done?'Concluir':'Cancelar';closeButton.classList.toggle('fpd-apply',done);apply.hidden=done;const counts=data.counts||{};
     const metrics=dialog.querySelector('.finance-fpd-metrics');metrics.hidden=false;
     metrics.innerHTML=`<article><span>${done?'Atualizados':'Pagamentos encontrados'}</span><strong>${done?(counts.updated||0):(counts.ready||0)}</strong><small>${done?'Baixas registradas':'Disponíveis para conferência'}</small></article><article class="finance-fpd-metric-selected"><span>Selecionados</span><strong data-selected-count>0</strong><small>Você escolhe o que atualizar</small></article><article><span>Conferência de vencimento</span><strong>${data.rows.filter(r=>r.action==='ready'&&r.due_mismatch).length}</strong><small>Exigem sua atenção</small></article>`;
     message(done?`${counts.updated||0} pagamentos atualizados. Histórico registrado.${counts.changed?` ${counts.changed} registros mudaram durante a conferência e não foram alterados.`:''}`
@@ -46,9 +46,9 @@
     const all=results.querySelector('#financeFpdSelectAll');if(all)all.onchange=()=>{results.querySelectorAll('[data-row]').forEach(c=>c.checked=all.checked&&!data.rows[+c.dataset.row].due_mismatch);refresh()};
     results.onchange=refresh;refresh();
   }
-  function refresh(){const n=results.querySelectorAll('[data-row]:checked').length;const counter=dialog.querySelector('[data-selected-count]');if(counter)counter.textContent=n;dialog.querySelector('.finance-fpd-footer-note').textContent=n?`${n} pagamento${n===1?' selecionado':'s selecionados'}`:'Nenhuma alteração sem sua confirmação';apply.disabled=busy||!n;apply.textContent=n?`Aplicar ${n} pagamento${n===1?'':'s'}`:'Aplicar pagamentos selecionados';}
+  function refresh(){const n=results.querySelectorAll('[data-row]:checked').length;const counter=dialog.querySelector('[data-selected-count]');if(counter)counter.textContent=n;dialog.querySelector('.finance-fpd-footer-note').textContent=finished?'Atualização concluída. Pode fechar.':n?`${n} pagamento${n===1?' selecionado':'s selecionados'}`:'Nenhuma alteração sem sua confirmação';apply.disabled=busy||!n;apply.textContent=n?`Aplicar ${n} pagamento${n===1?'':'s'}`:'Aplicar pagamentos selecionados';}
   fileInput.onchange=async()=>{
-    records=[];preview=null;requestId=null;pendingPayload=null;results.replaceChildren();apply.disabled=true;
+    records=[];preview=null;finished=false;apply.hidden=false;{const c=dialog.querySelector('footer [data-close]');c.textContent='Cancelar';c.classList.remove('fpd-apply');}requestId=null;pendingPayload=null;results.replaceChildren();apply.disabled=true;
     dialog.querySelector('.finance-fpd-metrics').hidden=true;const file=fileInput.files[0];dialog.querySelector('#financeFpdFileName').textContent=file?.name||'Selecione a planilha da Claro';if(!file)return;
     if(!/\.(xlsb|xlsx)$/i.test(file.name)){message('Selecione uma planilha .xlsb ou .xlsx.',true);return}
     if(file.size>20*1024*1024){message('O arquivo deve ter no máximo 20 MB.',true);return}
