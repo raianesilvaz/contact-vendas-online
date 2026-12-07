@@ -2,14 +2,29 @@ import {evolutionConnectionOpen} from './evolution-connection.js';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 async function timed(fetchApi,url,options,ms){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);try{return await fetchApi(url,{...options,signal:controller.signal,redirect:'manual'})}finally{clearTimeout(timer)}}
 
+// Endereço parcial para a cobrança: sem CEP e com os números escondidos (rua e bairro continuam).
+// Os cadastros têm formatos variados, então em vez de separar rua/número/bairro, todo número vira "••".
+export function maskAddress(raw){
+  let text=String(raw||'').replace(/\s+/g,' ').trim();
+  text=text.replace(/\bCEP\s*:?\s*/gi,' ').replace(/(^|[^\d])\d{5}\s?-?\s?\d{3}(?!\d)/g,'$1 ');
+  text=text.replace(/\d+/g,'••');
+  text=text.replace(/\s*([,;])\s*/g,'$1 ').replace(/\s+-\s+/g,' - ').replace(/\s+/g,' ');
+  text=text.replace(/(?:\s*[-,;]\s*){2,}/g,m=>m.includes(',')?', ':' - ');
+  text=text.replace(/^[\s,;-]+|[\s,;-]+$/g,'').slice(0,200).trim();
+  return /[A-Za-zÀ-ÿ]{3}/.test(text)?text:'';
+}
+
 export function billingMessage(job){
   const templates={reminder:job.agent.billingReminder,overdue:job.agent.billingOverdue,urgent:job.agent.billingUrgent};
   const defaults={reminder:'Olá, [NOME]! Tudo bem? 😊 Passando para lembrar que sua fatura de [VALOR] vence em [VENCIMENTO]. Se já realizou o pagamento, por favor, desconsidere. Precisa de ajuda?',
     overdue:'Olá, [NOME]! Sua fatura de [VALOR], com vencimento em [VENCIMENTO], consta em aberto no nosso financeiro. Caso já tenha pago, nos avise para conferirmos. Podemos ajudar?',
     urgent:'Olá, [NOME]! A fatura de [VALOR], com vencimento em [VENCIMENTO], permanece em aberto no nosso financeiro. Podemos ajudar na regularização? Se já pagou, nos avise para conferirmos.'};
   if(!Object.hasOwn(defaults,job.kind)||!/^\d{4}-\d{2}-\d{2}$/.test(job.due_date)||!Number.isFinite(Number(job.amount))||Number(job.amount)<=0)throw Error('invalid_financial_context');
-  const replacements={NOME:String(job.customer_name||'').trim()||'cliente',VENCIMENTO:job.due_date.split('-').reverse().join('/'),VALOR:Number(job.amount).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),CONTRATO:String(job.contract||''),FATURA:String(job.invoice||'')};
-  let message=String(templates[job.kind]||defaults[job.kind]).replace(/\[([A-Z_]+)\]/g,(all,key)=>{if(!Object.hasOwn(replacements,key))throw Error('unknown_billing_variable');return replacements[key]});
+  const replacements={NOME:String(job.customer_name||'').trim()||'cliente',VENCIMENTO:job.due_date.split('-').reverse().join('/'),VALOR:Number(job.amount).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),CONTRATO:String(job.contract||''),FATURA:String(job.invoice||''),ENDERECO:maskAddress(job.address)};
+  let template=String(templates[job.kind]||defaults[job.kind]);
+  // Sem endereço cadastrado: a linha com [ENDERECO] sai da mensagem.
+  if(!replacements.ENDERECO)template=template.split('\n').filter(line=>!line.includes('[ENDERECO]')).join('\n');
+  let message=template.replace(/\[([A-Z_]+)\]/g,(all,key)=>{if(!Object.hasOwn(replacements,key))throw Error('unknown_billing_variable');return replacements[key]});
   if(job.agent.sign&&job.agent.name)message=`*${String(job.agent.name).slice(0,100)}*\n${message}`;
   if(!message.trim()||message.length>4000)throw Error('invalid_billing_message');
   return message;
