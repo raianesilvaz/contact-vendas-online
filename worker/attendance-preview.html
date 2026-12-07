@@ -178,6 +178,12 @@
 .chat-top .header-tags{flex-wrap:nowrap;overflow:hidden;max-width:100%}
 .chat-top .header-tags .channel-tag{flex:0 0 auto}
 .chat-top .header-tags .header-label-add{flex:0 0 auto}
+.list-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.list-wrap .list{flex:1;min-height:0}
+.list-jump{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.list-jump[hidden]{display:none}
+.list-jump button{font:inherit;font-size:11px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid #9fc4c1;background:#ffffffee;color:#075e5d;box-shadow:0 2px 8px #183c4026;cursor:pointer}
+.list-jump button:disabled{opacity:.35;cursor:default}
 </style>
 </head>
 <body>
@@ -196,7 +202,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list" id="list"></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list-wrap"><div class="list" id="list"></div><div class="list-jump" id="list-jump" hidden><button type="button" id="jump-top" title="Ir para as conversas mais novas">↑ Mais novas</button><button type="button" id="jump-bottom" title="Ir para as conversas mais antigas">↓ Mais antigas</button></div></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -293,12 +299,22 @@ function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max
 function ageMarkup(p){const a=ageInfo(p.openedAt);return a?'<span class="channel-tag age-tag '+a.tone+'" data-opened-at="'+p.openedAt+'" title="Tempo desde a abertura deste atendimento">◷ '+a.label+'</span>':'';}
 function updateAges(){document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
 const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'&&!p.aiFinished?'ai':'waiting';
+function placeListMarkup(list,markup){
+ if(list.dataset.markup===markup){updateListJump();return;}
+ const atBottom=list.scrollTop>0&&list.scrollHeight-list.scrollTop-list.clientHeight<24;
+ let anchor=null,offset=0;
+ if(list.scrollTop>0&&!atBottom){const top=list.getBoundingClientRect().top;for(const el of list.querySelectorAll('[data-jid]')){const r=el.getBoundingClientRect();if(r.bottom>top+4){anchor=el.dataset.jid;offset=r.top-top;break;}}}
+ list.dataset.markup=markup;list.innerHTML=markup;
+ if(atBottom)list.scrollTop=list.scrollHeight;
+ else if(anchor){const el=[...list.querySelectorAll('[data-jid]')].find(x=>x.dataset.jid===anchor);if(el)list.scrollTop+=el.getBoundingClientRect().top-list.getBoundingClientRect().top-offset;}
+ updateListJump();
+}
+function updateListJump(){const list=$('list'),box=$('list-jump');if(!list||!box)return;const can=list.scrollHeight>list.clientHeight+40;box.hidden=!can;if(!can)return;$('jump-top').disabled=list.scrollTop<8;$('jump-bottom').disabled=list.scrollHeight-list.scrollTop-list.clientHeight<8;}
 function renderList() {
  const isWaiting=p=>p.cycleStatus==='waiting'||(p.cycleStatus==='ai'&&p.aiFinished===true);
- const waitingFirst=list=>[...list.filter(isWaiting),...list.filter(p=>!isWaiting(p))];
  const mine=threads.filter(p=>p.mine===true);
- const billing=waitingFirst(threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human'));
- const ai=waitingFirst(threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human'));
+ const billing=threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human');
+ const ai=threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human');
  const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
  const countMarkup=list=>{const w=list.filter(isWaiting).length;return String(list.length)+(w?' <span class="wait-count" title="'+w+' aguardando atendente" aria-label="'+w+' aguardando atendente">'+w+'</span>':'');};
  $('billing-count').innerHTML=loading()||loadError()?'—':countMarkup(billing);
@@ -308,13 +324,14 @@ function renderList() {
  $('queue-note').textContent='';
  document.querySelectorAll('[data-queue]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.queue===activeQueue)));
  if(syncFailed&&hasSnapshot)$('queue-note').textContent='Conexão instável. Conversas preservadas; tentando reconectar automaticamente.';
- if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';$('list').innerHTML=loadingMarkup();return;}
- if(loadError()){$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
+ if(loading()){$('all-count').textContent='—';$('queue-note').textContent='Sincronização inicial em andamento';delete $('list').dataset.markup;$('list').innerHTML=loadingMarkup();return;}
+ if(loadError()){delete $('list').dataset.markup;$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
- $('list').innerHTML=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
+ const listEl=$('list');const listMarkup=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="thread-tags"><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span><span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(shortOwnerLabel(person))}</span>${ageMarkup(person)}${labelMarkup(person)}</span></span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
+ placeListMarkup(listEl,listMarkup);
 }
 function summaryMarkup(body) {
  const text=String(body||'');
@@ -606,6 +623,9 @@ document.querySelectorAll('[data-queue]').forEach(button=>button.onclick=()=>{
  renderList();renderChat();
 });
 $('search-input').oninput=renderList;
+$('list').addEventListener('scroll',()=>updateListJump(),{passive:true});
+$('jump-top').onclick=()=>$('list').scrollTo({top:0,behavior:'smooth'});
+$('jump-bottom').onclick=()=>{const l=$('list');l.scrollTo({top:l.scrollHeight,behavior:'smooth'});};
 $('list').onclick=event=>{
  const item=event.target.closest('[data-jid]');if(!item)return;
  selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=recentByChat[selected?.jid]||[];
