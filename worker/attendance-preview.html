@@ -332,7 +332,7 @@ function clearChat() {
 let activeQueue='mine';
 const LIST_PAGE=10;let listLimit=LIST_PAGE,listHasMore=false,listLoadingMore=false,listLastJid='';
 function resetListLimit(){listLimit=LIST_PAGE;listLastJid='';const l=$('list');if(l)l.scrollTop=0;}
-let recentByChat={};
+let recentByChat={},refreshAgain=false;
 const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?(p.aiFinished?'Aguardando atendente':'Agente IA'):'Aguardando';
 function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max(0,Math.floor((Date.now()-at)/60000)),h=Math.floor(m/60),d=Math.floor(h/24);return {label:d?d+'d '+h%24+'h':h?h+'h '+m%60+'min':m+'min',tone:m>=1440?'old':m>=120?'hot':m>=30?'warm':''};}
 function ageMarkup(p){const a=ageInfo(p.openedAt);return a?'<span class="channel-tag age-tag '+a.tone+'" data-opened-at="'+p.openedAt+'" title="Tempo desde a abertura deste atendimento">◷ '+a.label+'</span>':'';}
@@ -403,7 +403,7 @@ function renderMessages() {
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
   if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · IA</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${message.pending?' '+message.pending.state:''}">${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':`<p>${escapeHtml(String(message.body||'').replace(/^\[Documento\] /,'📎 '))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?icon('check'):''}</small></div>`;
- }).join('')||'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>';
+ }).join('')||(selected?.jid&&!recentByChat[selected.jid]?'<div class="empty">Carregando mensagens…</div>':'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>');
  if(log.dataset.markup!==markup){log.dataset.markup=markup;log.innerHTML=markup;if(nearBottom)log.scrollTop=log.scrollHeight;}
  for(const b of log.querySelectorAll('[data-retry]'))b.onclick=()=>retrySend(b.dataset.retry);
  for(const b of log.querySelectorAll('[data-discard]'))b.onclick=()=>discardSend(b.dataset.discard);
@@ -645,15 +645,18 @@ function renderChat() {
  renderMessages();$('messages').scrollTop=$('messages').scrollHeight;
 }
 async function refresh() {
- if(refreshRunning||changingConnection)return;
- refreshRunning=true;
+ if(changingConnection)return;
+ if(refreshRunning){refreshAgain=true;return;}
+ refreshRunning=true;refreshAgain=false;
  const requested=selected?.jid,wasConnected=connected(),previousStatus=connection.status,epoch=chatEpoch;
  try{
-  const data=await request('status',{jid:requested,visible:!document.hidden&&Boolean(requested)});
+  const data=await request('status',{jid:requested,cycleId:selected?.cycleId,visible:!document.hidden&&Boolean(requested)});
   if(changingConnection||epoch!==chatEpoch)return;
   if(data.status!=='connected'&&hasSnapshot)throw Error('WhatsApp temporariamente indisponível.');
   syncFailed=false;hasSnapshot=data.status==='connected';
-  connection=data;threads=data.conversations||[];recentByChat=data.recentByChat||{};
+  connection=data;threads=data.conversations||[];
+  // Só a conversa aberta vem com histórico; as demais ficam com o que já foi carregado antes (cache).
+  const cached=recentByChat;recentByChat={};for(const t of threads)if(cached[t.jid])recentByChat[t.jid]=cached[t.jid];Object.assign(recentByChat,data.recentByChat||{});
   if(!connected()&&wasConnected)clearChat();
   else if(selected?.jid)messages=recentByChat[selected.jid]||[];
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
@@ -667,7 +670,7 @@ async function refresh() {
   renderConnection();renderList();
   if(previousStatus!==connection.status||wasConnected!==connected())renderChat();else renderMessages();
  }catch(error){if(epoch===chatEpoch){syncFailed=true;if(!hasSnapshot)connection={status:'error',error:error.message};else connection.error=error.message;renderConnection();renderList();if(!hasSnapshot)renderChat();$('queue-note').textContent=hasSnapshot?'Conexão instável. Conversas preservadas; tentando reconectar automaticamente.':'Falha na sincronização. Tentando novamente automaticamente.';}}
- finally{refreshRunning=false;}
+ finally{refreshRunning=false;if(refreshAgain){refreshAgain=false;setTimeout(refresh,0);}}
 }
 function openConnection(){confirmingDisconnect=false;renderConnection();$('connection-dialog').showModal();}
 $('connection').onclick=openConnection;
@@ -716,6 +719,7 @@ $('list').onclick=event=>{
  selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=recentByChat[selected?.jid]||[];
  if(compact.matches)detailsOpen=false;
  $('board').classList.add('active-thread');renderList();renderChat();
+ if(selected?.jid&&!recentByChat[selected.jid])refresh();
 };
 document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 $('connection').hidden=true;$('new-conversation').hidden=true;
