@@ -32,6 +32,20 @@ export function withAdContext(agent, ad) {
   return {...agent, knowledge: [agent.knowledge, note].filter(Boolean).join('\n\n')};
 }
 
+// Primeira mensagem do cliente chegou sem conteúdo (erro da Meta, ex.: 131060 "mensagem indisponível"):
+// em vez de a IA dizer que não entendeu, manda um texto fixo que já puxa a venda.
+export function firstName(raw) {
+  const word = String(raw || '').trim().split(/\s+/)[0] || '';
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ]{2,20}$/.test(word)) return '';
+  return word[0].toLocaleUpperCase('pt-BR') + word.slice(1).toLocaleLowerCase('pt-BR');
+}
+export function unavailableGreeting(messages, name) {
+  const list = Array.isArray(messages) ? messages : [];
+  if (!list.length || !list.every(m => m?.direction === 'in' && /^\[unsupported\]$/.test(String(m.body || '').trim()))) return null;
+  const who = firstName(name);
+  return `Oi${who ? ', ' + who : ''}! Sua mensagem não chegou completa, mas posso te ajudar com internet. Me passa seu CEP que eu vejo as ofertas pra você?`;
+}
+
 export async function runMetaAi(items, env, fetchApi = fetch, wait = ms => new Promise(r => setTimeout(r, ms))) {
   const token = String(env.DATAFY_TOKEN || '').trim();
   if (!items.length || !env.OPENAI_API_KEY || !/^sk_live_[A-Za-z0-9_-]{8,}$/.test(token)) return [];
@@ -65,8 +79,10 @@ export async function runMetaAi(items, env, fetchApi = fetch, wait = ms => new P
       job = await rpc('meta_attendance_ai_start', {p_phone_number_id: phoneNumberId, p_wamid: wamid});
     }
     if (!job?.reply) return {wamid, done: false, reason: job?.reason || 'skipped'};
-    const result = await generateAttendanceReply({agent: withAdContext(job.agent, job.ad), messages: job.messages, followup: false}, env, fetchApi, new Date(),
-      usage => rpc('meta_attendance_ai_usage', {p_agent: job.agent_id, p_usage: usage}));
+    const greeting = unavailableGreeting(job.messages, job.name);
+    const result = greeting ? {action: 'reply', message: greeting, summary: ''}
+      : await generateAttendanceReply({agent: withAdContext(job.agent, job.ad), messages: job.messages, followup: false}, env, fetchApi, new Date(),
+        usage => rpc('meta_attendance_ai_usage', {p_agent: job.agent_id, p_usage: usage}));
     const body = String(result.message || '').trim().slice(0, 4096);
     const reserved = await rpc('meta_attendance_ai_reply', {p_message_id: job.message_id, p_operation: 'reserve', p_body: body,
       p_action: result.action, p_reason: result.reason || null, p_summary: result.summary || null, p_details: result.details || null});

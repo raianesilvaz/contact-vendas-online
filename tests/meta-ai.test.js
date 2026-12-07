@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inboundMessages, runMetaAi, withAdContext, runMetaFollowups, runMetaCron} from '../worker/meta-ai.js';
+import {inboundMessages, runMetaAi, withAdContext, runMetaFollowups, runMetaCron, unavailableGreeting, firstName} from '../worker/meta-ai.js';
 import {metaWebhook} from '../worker/meta-webhook.js';
 import {DATAFY_BASE} from '../worker/meta-send.js';
 
@@ -199,4 +199,28 @@ test('cron sem pendências só roda as retomadas', async () => {
   const out = await runMetaCron(env, api);
   assert.deepEqual(out, {replies: [], followups: []});
   assert.deepEqual(calls.map(c => c.url.split('/').pop()), ['meta_attendance_ai_pending', 'meta_attendance_followup_due']);
+});
+
+test('primeira mensagem indisponível: texto fixo com o nome, sem chamar a IA', async () => {
+  const {api, calls} = fake({
+    start: b => b.p_wamid === 'wamid.SEGUNDA00002'
+      ? {reply: true, message_id: 'm2', conversation_id: 'c1', agent_id: 'a1', agent, name: 'GIANE silva', messages: [{direction: 'in', body: '[unsupported]'}]}
+      : {reply: false, reason: 'superseded'},
+    model: {}, datafy: () => Response.json({messages: [{id: 'wamid.RESPOSTAIA123'}]}),
+  });
+  const results = await runMetaAi(inboundMessages(payload), env, api, noWait);
+  assert.deepEqual(results.map(r => r.done), [true, false]);
+  assert.equal(calls.find(c => c.url.startsWith(DATAFY_BASE)).body.text.body,
+    'Oi, Giane! Sua mensagem não chegou completa, mas posso te ajudar com internet. Me passa seu CEP que eu vejo as ofertas pra você?');
+  assert.equal(calls.some(c => c.url.includes('openai')), false);
+});
+
+test('texto fixo só quando nada do cliente chegou e a IA ainda não falou', () => {
+  assert.match(unavailableGreeting([{direction: 'in', body: '[unsupported]'}], '👍🏻'), /^Oi! Sua mensagem/);
+  assert.equal(unavailableGreeting([{direction: 'in', body: '[unsupported]'}, {direction: 'in', body: 'Oi'}], 'Ana'), null);
+  assert.equal(unavailableGreeting([{direction: 'in', body: '[unsupported]'}, {direction: 'out', body: 'Oi!'}, {direction: 'in', body: '[unsupported]'}], 'Ana'), null);
+  assert.equal(unavailableGreeting([], 'Ana'), null);
+  assert.equal(firstName('maria clara'), 'Maria');
+  assert.equal(firstName('Raiane Silva - BKO'), 'Raiane');
+  assert.equal(firstName('123'), '');
 });
