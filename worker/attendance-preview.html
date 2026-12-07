@@ -355,7 +355,8 @@ function maybeLoadMore(){
 function updateListJump(){const list=$('list'),box=$('list-jump');if(!list||!box)return;const can=list.scrollHeight>list.clientHeight+40;box.hidden=!can;if(!can)return;$('jump-top').disabled=list.scrollTop<8;$('jump-bottom').disabled=!listHasMore&&list.scrollHeight-list.scrollTop-list.clientHeight<8;}
 function renderList() {
  const isWaiting=p=>p.cycleStatus==='waiting'||(p.cycleStatus==='ai'&&p.aiFinished===true);
- const mine=threads.filter(p=>p.mine===true);
+ // Minhas: conversa assumida agora sobe para o topo (última mensagem ou hora em que foi assumida).
+ const mine=threads.filter(p=>p.mine===true).sort((a,b)=>Math.max(b.at||0,b.assignedAt||0)-Math.max(a.at||0,a.assignedAt||0));
  const billing=threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human');
  const ai=threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human');
  const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
@@ -511,7 +512,7 @@ function renderChat() {
   try{
    await request('claim',{cycleId:person.cycleId});
    chatEpoch++;
-   const updated={...person,mine:true,cycleStatus:'human',ownerName:''};
+   const updated={...person,mine:true,cycleStatus:'human',ownerName:'',assignedAt:Date.now()};
    threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
    activeQueue='mine';resetListLimit();selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento assumido com sucesso.');
