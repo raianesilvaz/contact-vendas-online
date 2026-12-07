@@ -41,7 +41,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 90000);
     let endpoint='/instance/fetchInstances', method='GET', body;
-    let readHistory=false, readRestore=false, requestedJid='', activeCycles=null;
+    let readHistory=false, readRestore=false, requestedJid='', activeCycles=null, deleted=false;
     if(request.method==='POST'){
       if(request.headers.get('Origin')!==new URL(request.url).origin) return reply(403,{error:'Origem inválida.'});
       let input; try{input=await request.json()}catch{return reply(400,{error:'Dados inválidos.'})}
@@ -65,7 +65,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       }
       else if(input.action==='connect'){endpoint='/instance/connect/'+encodeURIComponent(name);}
       else if(input.action==='disconnect'){endpoint='/instance/logout/'+encodeURIComponent(name);method='DELETE';}
-      else if(input.action==='delete'){endpoint='/instance/delete/'+encodeURIComponent(name);method='DELETE';}
+      else if(input.action==='delete'){endpoint='/instance/delete/'+encodeURIComponent(name);method='DELETE';deleted=true;}
       else return reply(400,{error:'Ação inválida.'});
     }
     const upstream = await fetchApi('https://contact-evolution.onrender.com'+endpoint,{
@@ -84,6 +84,11 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       if(!Array.isArray(records))return reply(502,{error:'Formato de histórico inesperado.'});
       const messages=records.slice(0,100).filter(x=>/^\d+@(s\.whatsapp\.net|lid)$/.test(x.key?.remoteJid||'')&&(!requestedJid||x.key.remoteJid===requestedJid)&&(!activeCycles||activeCycles.some(c=>c.jid===x.key.remoteJid&&Number(x.messageTimestamp)*1000>=Date.parse(c.opened_at)))).map(x=>({id:String(x.id||''),jid:x.key.remoteJid,phone:contactPhone(x.key),name:x.key.fromMe?'':String(x.pushName||'').slice(0,100),direction:x.key.fromMe?'out':'in',at:Number(x.messageTimestamp)*1000,mediaType:x.message?.imageMessage?'image':x.message?.audioMessage?'audio':null,body:String(x.message?.conversation||x.message?.extendedTextMessage?.text||x.message?.imageMessage?.caption||(x.message?.audioMessage?'[Áudio]':'[Mensagem não textual]')).slice(0,8000)})).filter(x=>Number.isFinite(x.at)&&x.at>0&&x.at<=Date.now()+86400000);
       return reply(200,{ok:true,messages});
+    }
+    if(deleted){
+      // Número excluído: encerra as conversas abertas dele (não apaga nada). Falha aqui não desfaz a exclusão.
+      const closed=await fetchApi(base+'/rest/v1/rpc/contact_close_deleted_number_cycles',{method:'POST',redirect:'manual',headers:{...headers,'Content-Type':'application/json'},body:'{}'}).catch(()=>null);
+      return reply(200,{ok:true,closedConversations:closed?.ok?await closed.json().catch(()=>null):null});
     }
     if(request.method==='POST'){
       const qr=data?.qrcode?.base64||data?.base64;
