@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inboundMessages, runMetaAi, withAdContext} from '../worker/meta-ai.js';
+import {inboundMessages, runMetaAi, withAdContext, runMetaFollowups, runMetaCron} from '../worker/meta-ai.js';
 import {metaWebhook} from '../worker/meta-webhook.js';
 import {DATAFY_BASE} from '../worker/meta-send.js';
 
@@ -131,4 +131,72 @@ test('anúncio de origem vai para a IA como conhecimento; sem anúncio nada muda
   });
   await runMetaAi([inboundMessages(payload)[1]], env, api, noWait);
   assert.match(calls.find(c => c.url.includes('openai')).body.instructions, /Promo 600 megas/);
+});
+
+function followFake({due, verdict, model, datafy, reserve = {ok: true, phoneNumberId: '1301073559759957', to: '5514999990000'}}) {
+  const calls = [];
+  const outputs = [verdict, model];
+  const api = async (url, options) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({url, body});
+    if (url.endsWith('/rpc/meta_attendance_followup_due')) return Response.json(due);
+    if (url.endsWith('/rpc/meta_attendance_followup_reply')) return Response.json(body.p_operation === 'reserve' ? reserve : {ok: true});
+    if (url.endsWith('/rpc/meta_attendance_ai_usage')) return Response.json(true);
+    if (url.endsWith('/rpc/meta_attendance_ai_pending')) return Response.json([]);
+    if (url === 'https://api.openai.com/v1/responses') return Response.json({id: 'resp_' + calls.length, model: 'gpt-4.1-mini', status: 'completed',
+      usage: {input_tokens: 10, output_tokens: 5}, output: [{type: 'message', content: [{type: 'output_text', text: JSON.stringify(outputs.shift())}]}]});
+    if (url.startsWith(DATAFY_BASE)) return datafy();
+    throw Error('url inesperada ' + url);
+  };
+  return {api, calls};
+}
+const followAgent = {...agent, follow: 'true', followMax: '3', followPrompt: 'Retome com leveza.'};
+const dueJob = {id: 'f1', conversation_id: 'c1', attempt: 1, agent_id: 'a1', agent: followAgent,
+  messages: [{direction: 'in', body: 'Oi'}, {direction: 'out', body: 'Olá! Qual o seu CEP?'}], ad: null};
+
+test('retomada no canal oficial: classificador libera, IA escreve e a Datafy envia', async () => {
+  const {api, calls} = followFake({due: [dueJob],
+    verdict: {action: 'reply', message: 'NEUTRAL', summary: 'cliente sumiu'},
+    model: {action: 'reply', message: 'Conseguiu ver o CEP? Assim já confiro a cobertura pra você 😊', summary: ''},
+    datafy: () => Response.json({messages: [{id: 'wamid.RETOMADA12345'}]})});
+  const [r] = await runMetaFollowups(env, api);
+  assert.equal(r.done, true);
+  const ops = calls.filter(c => c.url.endsWith('/meta_attendance_followup_reply')).map(c => c.body.p_operation);
+  assert.deepEqual(ops, ['reserve', 'sent']);
+  assert.equal(calls.find(c => c.url.startsWith(DATAFY_BASE)).body.text.body, 'Conseguiu ver o CEP? Assim já confiro a cobertura pra você 😊');
+  assert.ok(calls.filter(c => c.url.includes('openai'))[1].body.instructions.includes('REENGAJAMENTO'));
+});
+
+test('retomada cancelada quando o classificador vê recusa; reserva recusada não envia', async () => {
+  const no = followFake({due: [dueJob], verdict: {action: 'complete', message: 'DECLINED', summary: 'cliente recusou'}, datafy: () => { throw Error('x'); }});
+  const [r] = await runMetaFollowups(env, no.api);
+  assert.equal(r.reason, 'suppressed');
+  assert.deepEqual(no.calls.filter(c => c.url.endsWith('/meta_attendance_followup_reply')).map(c => c.body.p_operation), ['suppress']);
+  assert.equal(no.calls.some(c => c.url.startsWith(DATAFY_BASE)), false);
+
+  const late = followFake({due: [dueJob], verdict: {action: 'reply', message: 'NEUTRAL', summary: ''},
+    model: {action: 'reply', message: 'Oi de novo!', summary: ''}, reserve: {ok: false, code: 'customer_replied'}, datafy: () => { throw Error('x'); }});
+  const [r2] = await runMetaFollowups(env, late.api);
+  assert.equal(r2.reason, 'customer_replied');
+  assert.equal(late.calls.some(c => c.url.startsWith(DATAFY_BASE)), false);
+});
+
+test('agrupamento do agente: espera o tempo pedido pelo banco antes de responder', async () => {
+  let starts = 0; const waits = [];
+  const {api} = fake({
+    start: () => (++starts === 1 ? {reply: false, reason: 'wait', wait_ms: 6000}
+      : {reply: true, message_id: 'm2', agent_id: 'a1', agent, messages: [{direction: 'in', body: 'Oi'}]}),
+    model: {action: 'reply', message: 'Olá!', summary: '', reason: '', details: emptyDetails},
+    datafy: () => Response.json({messages: [{id: 'wamid.RESPOSTAIA777'}]}),
+  });
+  const [r] = await runMetaAi([inboundMessages(payload)[1]], env, api, async ms => { waits.push(ms); });
+  assert.equal(r.done, true);
+  assert.deepEqual(waits, [4000, 6000]);
+});
+
+test('cron sem pendências só roda as retomadas', async () => {
+  const {api, calls} = followFake({due: [], datafy: () => { throw Error('x'); }});
+  const out = await runMetaCron(env, api);
+  assert.deepEqual(out, {replies: [], followups: []});
+  assert.deepEqual(calls.map(c => c.url.split('/').pop()), ['meta_attendance_ai_pending', 'meta_attendance_followup_due']);
 });

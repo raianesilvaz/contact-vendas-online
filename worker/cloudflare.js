@@ -7,6 +7,7 @@ import { contactAiHelp } from './contact-ai-help.js';
 import attendanceMarkup from './attendance-preview.html';
 import { attendancePreview } from './attendance-preview.js';
 import { metaWebhook } from './meta-webhook.js';
+import { runMetaCron } from './meta-ai.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -25,5 +26,9 @@ export default {
       });
     }
     return env.ASSETS.fetch(request);
+  },
+  // A cada minuto: IA do canal oficial responde o que ficou pendente e faz as retomadas configuradas no agente.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runMetaCron(env).catch(error => console.error('meta cron failed', String(error?.message || error).slice(0, 120))));
   },
 };

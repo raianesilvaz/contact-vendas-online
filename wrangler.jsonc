@@ -18,6 +18,9 @@
       "/api/meta/webhook"
     ]
   },
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "observability": {
     "enabled": true
   },
