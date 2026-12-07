@@ -58,7 +58,7 @@
 }
         if(action==='claim'||action==='returnAi'||action==='finish'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          const isMeta=metaCycles.has(payload.cycleId);const {data:claimed,error}=await window.supabaseClient.rpc(isMeta?(action==='finish'?'meta_attendance_finish':action==='returnAi'?'meta_attendance_return_ai':'meta_attendance_claim'):(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim'),isMeta?{p_id:payload.cycleId}:{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
+          const isMeta=metaCycles.has(payload.cycleId);const {data:claimed,error}=await window.supabaseClient.rpc(isMeta?(action==='finish'?'meta_attendance_finish_with_reason':action==='returnAi'?'meta_attendance_return_ai':'meta_attendance_claim'):(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim'),{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
           if(error)throw Error(action==='finish'?'Não foi possível finalizar. Confira o motivo e tente novamente.':'Não foi possível alterar o atendimento.');
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
