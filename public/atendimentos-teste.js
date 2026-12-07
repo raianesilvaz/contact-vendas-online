@@ -85,7 +85,6 @@
         }
         if(action==='labels'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          if(metaCycles.has(payload.cycleId))throw Error(META_BLOCK);
           if(payload.labelId!==undefined&&(!/^[0-9a-f-]{36}$/i.test(payload.labelId)||typeof payload.apply!=='boolean'))throw Error('Etiqueta inválida.');
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_labels',{p_cycle:payload.cycleId,p_label:payload.labelId||null,p_apply:payload.labelId?payload.apply:null});
           if(error)throw Error('Não foi possível alterar as etiquetas. Assuma o atendimento ou consulte o administrador.');
@@ -187,7 +186,7 @@
               const msgs=(c.messages||[]).map(m=>({id:m.id,body:m.body||'',at:Number(m.at),direction:m.direction==='out'?'out':'in',status:m.status||null,error:m.errorTitle||null}));
               recentByChat[jid]=msgs;
               const latest=msgs[msgs.length-1];
-              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[],instanceLabel:String(c.instance_label||'API oficial').slice(0,40),ad:c.ad&&typeof c.ad==='object'?c.ad:null,windowExpiresAt:Date.parse(c.service_window_expires_at),handoff:c.handoff&&typeof c.handoff==='object'?c.handoff:null,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,channel:'meta',cycleStatus:c.status==='human'&&c.assigned!==false?'human':'ai',aiFinished:c.status==='human'&&c.assigned===false,mine:c.mine===true,ownerName:c.owner_name||'',full:c.full===true,unreadCount:Number(c.unread)||0});
+              active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:[...(c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[]),...(labelMap.get(c.cycle_id)||[])],instanceLabel:String(c.instance_label||'API oficial').slice(0,40),ad:c.ad&&typeof c.ad==='object'?c.ad:null,windowExpiresAt:Date.parse(c.service_window_expires_at),handoff:c.handoff&&typeof c.handoff==='object'?c.handoff:null,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,channel:'meta',cycleStatus:c.status==='human'&&c.assigned!==false?'human':'ai',aiFinished:c.status==='human'&&c.assigned===false,mine:c.mine===true,ownerName:c.owner_name||'',full:c.full===true,unreadCount:Number(c.unread)||0});
             }
           }
         }catch{}
