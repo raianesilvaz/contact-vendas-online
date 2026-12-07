@@ -52,3 +52,24 @@ test('inactive user cannot use the manual send entry point',async()=>{
  const fetch=async url=>Response.json(url.endsWith('/user')?{id:'admin-id'}:[{role:'admin',active:false}]);
  assert.equal((await evolutionHealth(req,env,fetch)).status,403);
 });
+test('documento: envia PDF pelo sendMedia com nome limpo e legenda',async()=>{
+ const calls=[];
+ const fetch=async(url,options)=>{const body=options?.body?JSON.parse(options.body):null;calls.push({url,body});
+  if(url.includes('/rpc/'))return Response.json(body.p_operation==='reserve'?{ok:true,shouldSend:true,instance:'fx',jid:'5511000000000@s.whatsapp.net'}:{ok:true,receipt:'WA-doc',at:1});
+  if(url.includes('/message/sendMedia/'))return Response.json({key:{id:'WA-doc',fromMe:true}});throw Error('Unexpected request');};
+ const data='data:application/pdf;base64,'+Buffer.from('%PDF-1.4 teste').toString('base64');
+ const r=await sendAttendanceMessage({...input,message:'Segue o boleto',media:{type:'document',data,name:'../Boleto: dezembro?.pdf'}},env,headers,fetch);
+ assert.equal(r.status,200);const out=await r.json();assert.equal(out.mediaType,'document');assert.match(out.body,/^\[Documento\] .*Boleto dezembro\.pdf\nSegue o boleto$/);
+ const sent=calls.find(c=>c.url.includes('/sendMedia/')).body;
+ assert.equal(sent.mediatype,'document');assert.equal(sent.mimetype,'application/pdf');assert.equal(sent.caption,'Segue o boleto');
+ assert.ok(!/[\\/:?]/.test(sent.fileName));assert.ok(sent.fileName.endsWith('.pdf'));
+ assert.match(calls[0].body.p_message,/^\[Documento\] [0-9a-f]{64}$/);
+});
+test('documento de tipo não permitido ou grande demais é recusado antes do banco',async()=>{
+ const calls=[];const fetch=async u=>{calls.push(u);throw Error('x');};
+ const exe='data:application/x-msdownload;base64,'+Buffer.from('MZ').toString('base64');
+ assert.equal((await sendAttendanceMessage({...input,media:{type:'document',data:exe,name:'virus.exe'}},env,headers,fetch)).status,400);
+ const big='data:application/pdf;base64,'+'A'.repeat(14000000);
+ assert.equal((await sendAttendanceMessage({...input,media:{type:'document',data:big,name:'a.pdf'}},env,headers,fetch)).status,400);
+ assert.equal(calls.length,0);
+});

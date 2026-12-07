@@ -6,10 +6,17 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
   const media = input.media;
   const isImage = media?.type === 'image';
   const isAudio=media?.type==='audio';
+  const isDocument=media?.type==='document';
+  // Documentos (PDF, Word, Excel, texto): até 10 MB. O nome vai limpo para o cliente.
+  const documentTypes={'application/pdf':'pdf','application/msword':'doc','application/vnd.openxmlformats-officedocument.wordprocessingml.document':'docx',
+    'application/vnd.ms-excel':'xls','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'xlsx','text/plain':'txt','text/csv':'csv'};
+  const documentMime=isDocument?String(media.data||'').slice(5,String(media.data||'').indexOf(';')):'';
+  if(isDocument && (!documentTypes[documentMime]||!/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data||'')||media.data.length>13981014))return reply(400,{error:'Envie PDF, Word, Excel, TXT ou CSV de até 10 MB.'});
+  const documentName=isDocument?(String(media.name||'').normalize('NFC').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\.[A-Za-z0-9]{1,5}$/,'').replace(/\s+/g,' ').replace(/^[\s.]+|[\s.]+$/g,'').slice(0,120)||'documento')+'.'+documentTypes[documentMime]:'';
   if(isAudio && (!/^data:audio\/(ogg|webm|mp4);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data||'')||media.data.length>2796200))return reply(400,{error:'Áudio inválido ou maior que 2 MB.'});
-  if (media && !isAudio && (!isImage || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data || '') || media.data.length > 2796200)) return reply(400,{error:'Imagem inválida ou maior que 2 MB.'});
+  if (media && !isAudio && !isDocument && (!isImage || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(media.data || '') || media.data.length > 2796200)) return reply(400,{error:'Imagem inválida ou maior que 2 MB.'});
   const message = typeof input.message === 'string' ? input.message.trim() : '';
-  const reservationMessage = (isImage||isAudio) ? (isAudio?'[Áudio] ':'[Imagem] ')+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(media.data)))).map(x=>x.toString(16).padStart(2,'0')).join('') : message;
+  const reservationMessage = (isImage||isAudio||isDocument) ? (isAudio?'[Áudio] ':isDocument?'[Documento] ':'[Imagem] ')+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(media.data)))).map(x=>x.toString(16).padStart(2,'0')).join('') : message;
   if (!uuid.test(input.cycleId || '') || !uuid.test(input.requestId || '') || !reservationMessage || message.length > 2000) {
     return reply(400, {error:'Informe uma mensagem de até 2.000 caracteres e um atendimento válido.'});
   }
@@ -34,9 +41,9 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
     let saved = job;
     if (job.shouldSend) {
       started = true;
-      const upstream = await fetchApi(`https://contact-evolution.onrender.com/message/${isAudio?'sendWhatsAppAudio':isImage?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
+      const upstream = await fetchApi(`https://contact-evolution.onrender.com/message/${isAudio?'sendWhatsAppAudio':(isImage||isDocument)?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
         method:'POST', headers:{apikey:env.EVOLUTION_API_KEY.trim(),'Content-Type':'application/json'},
-        redirect:'manual',signal:controller.signal,body:JSON.stringify(isAudio?{number:job.jid,audio:media.data.split(',')[1],encoding:true}:isImage?{number:job.jid,mediatype:'image',mimetype:media.data.slice(5,media.data.indexOf(';')),media:media.data.split(',')[1],caption:message,fileName:'imagem.'+(media.data.startsWith('data:image/jpeg')?'jpg':media.data.slice(11,media.data.indexOf(';')))}:{number:job.jid,text:message,linkPreview:false})
+        redirect:'manual',signal:controller.signal,body:JSON.stringify(isAudio?{number:job.jid,audio:media.data.split(',')[1],encoding:true}:isDocument?{number:job.jid,mediatype:'document',mimetype:documentMime,media:media.data.split(',')[1],caption:message,fileName:documentName}:isImage?{number:job.jid,mediatype:'image',mimetype:media.data.slice(5,media.data.indexOf(';')),media:media.data.split(',')[1],caption:message,fileName:'imagem.'+(media.data.startsWith('data:image/jpeg')?'jpg':media.data.slice(11,media.data.indexOf(';')))}:{number:job.jid,text:message,linkPreview:false})
       });
       if (!upstream.ok) throw Error('send');
       const result = await upstream.json();
@@ -45,7 +52,7 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
       saved = await rpc('sent', receipt);
       if (!saved?.ok) throw Error('receipt');
     }
-    return reply(200, {ok:true,id:saved.receipt,jid:job.instance+'|'+job.jid,body:isAudio?'[Áudio]':isImage?'[Imagem] '+message:message,mediaType:isAudio?'audio':isImage?'image':null,direction:'out',at:saved.at});
+    return reply(200, {ok:true,id:saved.receipt,jid:job.instance+'|'+job.jid,body:isAudio?'[Áudio]':isDocument?('[Documento] '+documentName+(message?'\n'+message:'')):isImage?'[Imagem] '+message:message,mediaType:isAudio?'audio':isImage?'image':isDocument?'document':null,direction:'out',at:saved.at});
   } catch {
     if (started) {
       // Recording the known receipt is safe to retry. The WhatsApp send is never replayed.
