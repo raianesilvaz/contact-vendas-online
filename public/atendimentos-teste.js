@@ -166,16 +166,19 @@
           const rows=incoming(selectedCycle).map(message_id=>({user_id:data.session.user.id,cycle_id:selectedCycle.cycleId,message_id}));
           if(rows.length){const {error}=await readTable.upsert(rows,{onConflict:'user_id,cycle_id,message_id',ignoreDuplicates:true});if(error)throw Error('Não foi possível registrar a leitura.');}
         }
-        for(const c of active){
-          const ids=incoming(c);let count=0;
-          for(let i=0;i<ids.length;i+=100){
-            const batch=ids.slice(i,i+100);
-            const {data:seen,error}=await window.supabaseClient.from('contact_attendance_read_receipts').select('message_id').eq('user_id',data.session.user.id).eq('cycle_id',c.cycleId).in('message_id',batch);
+        // Leituras de todas as conversas em poucas consultas (antes era uma consulta por conversa).
+        const seenByCycle=new Map();
+        const withIncoming=active.filter(c=>incoming(c).length).map(c=>c.cycleId);
+        for(let i=0;i<withIncoming.length;i+=50){
+          const batch=withIncoming.slice(i,i+50);
+          for(let from=0;;from+=1000){
+            const {data:seen,error}=await window.supabaseClient.from('contact_attendance_read_receipts').select('cycle_id,message_id').eq('user_id',data.session.user.id).in('cycle_id',batch).order('cycle_id').order('message_id').range(from,from+999);
             if(error)throw Error('Não foi possível consultar as leituras.');
-            count+=batch.length-(seen||[]).length;
+            for(const r of seen||[]){if(!seenByCycle.has(r.cycle_id))seenByCycle.set(r.cycle_id,new Set());seenByCycle.get(r.cycle_id).add(String(r.message_id));}
+            if(!seen||seen.length<1000)break;
           }
-          c.unreadCount=count;
         }
+        for(const c of active){const seen=seenByCycle.get(c.cycleId);c.unreadCount=incoming(c).filter(id=>!seen?.has(id)).length;}
         if(payload?.jid){
           const cycle=active.find(c=>c.jid===payload.jid);
           if(cycle){

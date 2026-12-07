@@ -184,6 +184,9 @@
 .list-jump[hidden]{display:none}
 .list-jump button{font:inherit;font-size:11px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid #9fc4c1;background:#ffffffee;color:#075e5d;box-shadow:0 2px 8px #183c4026;cursor:pointer}
 .list-jump button:disabled{opacity:.35;cursor:default}
+.list-more{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 10px 6px;color:var(--muted);font-size:12px;font-weight:600}
+.list-more .sync-spinner{width:16px;height:16px;border-width:2px}
+.list-count{padding:4px 10px 92px;text-align:center;color:var(--muted);font-size:11px}
 </style>
 </head>
 <body>
@@ -293,6 +296,8 @@ function clearChat() {
  $('board').classList.remove('active-thread');
 }
 let activeQueue='mine';
+const LIST_PAGE=10;let listLimit=LIST_PAGE,listHasMore=false,listLoadingMore=false,listLastJid='';
+function resetListLimit(){listLimit=LIST_PAGE;listLastJid='';const l=$('list');if(l)l.scrollTop=0;}
 let recentByChat={};
 const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?(p.aiFinished?'Aguardando atendente':'Agente IA'):'Aguardando';
 function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max(0,Math.floor((Date.now()-at)/60000)),h=Math.floor(m/60),d=Math.floor(h/24);return {label:d?d+'d '+h%24+'h':h?h+'h '+m%60+'min':m+'min',tone:m>=1440?'old':m>=120?'hot':m>=30?'warm':''};}
@@ -301,15 +306,19 @@ function updateAges(){document.querySelectorAll('[data-opened-at]').forEach(el=>
 const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'&&!p.aiFinished?'ai':'waiting';
 function placeListMarkup(list,markup){
  if(list.dataset.markup===markup){updateListJump();return;}
- const atBottom=list.scrollTop>0&&list.scrollHeight-list.scrollTop-list.clientHeight<24;
  let anchor=null,offset=0;
- if(list.scrollTop>0&&!atBottom){const top=list.getBoundingClientRect().top;for(const el of list.querySelectorAll('[data-jid]')){const r=el.getBoundingClientRect();if(r.bottom>top+4){anchor=el.dataset.jid;offset=r.top-top;break;}}}
+ if(list.scrollTop>0){const top=list.getBoundingClientRect().top;for(const el of list.querySelectorAll('[data-jid]')){const r=el.getBoundingClientRect();if(r.bottom>top+4){anchor=el.dataset.jid;offset=r.top-top;break;}}}
  list.dataset.markup=markup;list.innerHTML=markup;
- if(atBottom)list.scrollTop=list.scrollHeight;
- else if(anchor){const el=[...list.querySelectorAll('[data-jid]')].find(x=>x.dataset.jid===anchor);if(el)list.scrollTop+=el.getBoundingClientRect().top-list.getBoundingClientRect().top-offset;}
+ if(anchor){const el=[...list.querySelectorAll('[data-jid]')].find(x=>x.dataset.jid===anchor);if(el)list.scrollTop+=el.getBoundingClientRect().top-list.getBoundingClientRect().top-offset;}
  updateListJump();
 }
-function updateListJump(){const list=$('list'),box=$('list-jump');if(!list||!box)return;const can=list.scrollHeight>list.clientHeight+40;box.hidden=!can;if(!can)return;$('jump-top').disabled=list.scrollTop<8;$('jump-bottom').disabled=list.scrollHeight-list.scrollTop-list.clientHeight<8;}
+function maybeLoadMore(){
+ const l=$('list');if(!l||!listHasMore||listLoadingMore)return;
+ if(l.scrollHeight-l.scrollTop-l.clientHeight>120)return;
+ listLoadingMore=true;
+ setTimeout(()=>{listLimit+=LIST_PAGE;listLoadingMore=false;renderList();},250);
+}
+function updateListJump(){const list=$('list'),box=$('list-jump');if(!list||!box)return;const can=list.scrollHeight>list.clientHeight+40;box.hidden=!can;if(!can)return;$('jump-top').disabled=list.scrollTop<8;$('jump-bottom').disabled=!listHasMore&&list.scrollHeight-list.scrollTop-list.clientHeight<8;}
 function renderList() {
  const isWaiting=p=>p.cycleStatus==='waiting'||(p.cycleStatus==='ai'&&p.aiFinished===true);
  const mine=threads.filter(p=>p.mine===true);
@@ -328,10 +337,17 @@ function renderList() {
  if(loadError()){delete $('list').dataset.markup;$('list').innerHTML='<div class="empty" role="status"><strong>Não foi possível sincronizar</strong>Nova tentativa automática em instantes.</div>';return;}
  const query=$('search-input').value.trim().toLocaleLowerCase('pt-BR');
  const digits=query.replace(/\D/g,'');
- const listEl=$('list');const listMarkup=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits))).map(person=>
+ const listEl=$('list');const matches=queueThreads.filter(person=>!query||nameFor(person).toLocaleLowerCase('pt-BR').includes(query)||(digits&&phoneFor(person).includes(digits)));
+ // Conversa nova no topo nao empurra para fora a ultima que o atendente ja estava vendo.
+ const lastIndex=listLastJid?matches.findIndex(p=>p.jid===listLastJid):-1;
+ if(lastIndex>=listLimit)listLimit=lastIndex+1;
+ const shown=matches.slice(0,listLimit);listHasMore=matches.length>shown.length;listLastJid=shown.length?shown[shown.length-1].jid:'';
+ const listFooter=matches.length?(listHasMore?'<div class="list-more" role="status"><span class="sync-spinner" aria-hidden="true"></span>Carregando...</div>':'')+'<div class="list-count">Mostrando '+shown.length+' de '+matches.length+' conversa'+(matches.length===1?'':'s')+'</div>':'';
+ const listMarkup=shown.map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="thread-tags"><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span><span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(shortOwnerLabel(person))}</span>${ageMarkup(person)}${labelMarkup(person)}</span></span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">${time(person.at)}${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
  ).join('')||`<div class="empty"><strong>${activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
- placeListMarkup(listEl,listMarkup);
+ placeListMarkup(listEl,listMarkup+listFooter);
+ maybeLoadMore();
 }
 function summaryMarkup(body) {
  const text=String(body||'');
@@ -459,7 +475,7 @@ function renderChat() {
    chatEpoch++;
    const updated={...person,mine:true,cycleStatus:'human',ownerName:''};
    threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
-   activeQueue='mine';selected=updated;messages=recentByChat[updated.jid]||[];
+   activeQueue='mine';resetListLimit();selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento assumido com sucesso.');
   }catch(error){notify(error.message);button.disabled=false;}
   finally{refresh();}
@@ -508,7 +524,7 @@ function renderChat() {
    chatEpoch++;
    const updated={...person,mine:false,cycleStatus:'ai',ownerName:''};
    threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
-   activeQueue=person.channel==='meta'?'ai':'billing';selected=updated;messages=recentByChat[updated.jid]||[];
+   activeQueue=person.channel==='meta'?'ai':'billing';resetListLimit();selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento devolvido à fila IA.');
   }catch(error){notify(error.message);button.disabled=false;}
   finally{refresh();}
@@ -617,15 +633,16 @@ $('new-form').onsubmit=event=>{
 };
 document.querySelectorAll('[data-queue]').forEach(button=>button.onclick=()=>{
  if(activeQueue===button.dataset.queue)return;
- activeQueue=button.dataset.queue;
+ activeQueue=button.dataset.queue;resetListLimit();
  selected=null;messages=[];
  $('board').classList.remove('active-thread');
  renderList();renderChat();
 });
-$('search-input').oninput=renderList;
-$('list').addEventListener('scroll',()=>updateListJump(),{passive:true});
+$('search-input').oninput=()=>{resetListLimit();renderList();};
+$('list').addEventListener('scroll',()=>{updateListJump();maybeLoadMore();},{passive:true});
 $('jump-top').onclick=()=>$('list').scrollTo({top:0,behavior:'smooth'});
-$('jump-bottom').onclick=()=>{const l=$('list');l.scrollTo({top:l.scrollHeight,behavior:'smooth'});};
+// Mais antigas: mostra a fila inteira e vai direto para o fim.
+$('jump-bottom').onclick=()=>{listLimit=Infinity;renderList();const l=$('list');l.scrollTo({top:l.scrollHeight,behavior:'smooth'});};
 $('list').onclick=event=>{
  const item=event.target.closest('[data-jid]');if(!item)return;
  selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=recentByChat[selected?.jid]||[];
