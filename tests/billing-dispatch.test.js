@@ -42,3 +42,12 @@ test('invalid capability and repeated/expired jobs cannot reach WhatsApp',async(
  assert.equal((await billingDispatch(new Request('https://test',{method:'POST',body:'{"token":"x"}'}),env,()=>{throw Error('must not call')})).status,400);
  let calls=0;const response=await billingDispatch(request(),env,async()=>{calls++;return res({ok:false})});assert.equal(calls,1);assert.equal((await response.json()).skipped,true);
 });
+test('address is masked (no CEP, no house number) and the line disappears when missing',async()=>{
+ const {maskAddress}=await import('../worker/billing-dispatch.js');
+ assert.equal(maskAddress('Rua Quaresma Delgado, 4, Jardim Rodolfo Pirani, São Paulo; 08310490'),'Rua Quaresma Delgado, ••, Jardim Rodolfo Pirani, São Paulo');
+ assert.equal(maskAddress('16015-000 - Rua das Flores, 123 - Centro - Araçatuba/SP'),'Rua das Flores, •• - Centro - Araçatuba/SP');
+ assert.equal(maskAddress('  '),'');assert.equal(maskAddress('08310-490'),'');
+ const t='Olá [NOME]\n📍 Endereço: [ENDERECO]\nValor [VALOR]';
+ assert.match(billingMessage({...job,address:'Rua A, 10 - Centro - X/SP',agent:{billingReminder:t}}),/📍 Endereço: Rua A, •• - Centro - X\/SP\n/);
+ assert.doesNotMatch(billingMessage({...job,agent:{billingReminder:t}}),/Endereço/);
+});

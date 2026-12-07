@@ -15,7 +15,7 @@ export async function sendBillingTest(input,env,headers,fetchApi=fetch){
   if(!await evolutionConnectionOpen(selected.name,env,fetchApi))throw Error('O número de cobrança está desconectado.');
   const job=await rpc('reserve',{agent:input.agent,instance:input.instance,phone:input.phone,kind:input.kind});reserved=true;
   if(!/^[1-9][0-9]{10,14}@s\.whatsapp\.net$/.test(job.jid||'')||!job.instance)throw Error('Destino de teste inválido.');
-  const message='🧪 TESTE DE COBRANÇA — DADOS FICTÍCIOS\n\n'+billingMessage(job);
+  const message='🧪 TESTE DE COBRANÇA — DADOS FICTÍCIOS\n\n'+billingMessage({address:'Rua Exemplo, 123 - Centro - Cidade/SP',...job});
   const controller=new AbortController();sendTimer=setTimeout(()=>controller.abort(),45000);
   const opts={headers:{apikey:env.EVOLUTION_API_KEY.trim(),'Content-Type':'application/json'},redirect:'manual',signal:controller.signal};
   await rpc('prepare',{message});sending=true;
