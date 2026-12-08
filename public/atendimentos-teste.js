@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST'};
   let recording=null;const metaCycles=new Set();const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pela Evolution.';
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
