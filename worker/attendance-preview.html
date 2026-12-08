@@ -188,6 +188,41 @@
 .list-more .sync-spinner{width:16px;height:16px;border-width:2px}
 .recording-bar{display:flex;align-items:center;gap:10px;padding:6px 10px;margin-bottom:6px;border-radius:10px;background:#fff1f0;color:#9b2c2c;font-size:13px}.recording-bar[hidden]{display:none}.rec-dot{width:10px;height:10px;border-radius:50%;background:#e53e3e;animation:rec-blink 1s ease-in-out infinite}@keyframes rec-blink{50%{opacity:.25}}#record-clock{font-variant-numeric:tabular-nums;font-weight:700}.rec-hint{color:#a05252;font-size:12px;margin-left:auto}#record-audio.recording{background:#e53e3e;color:#fff;border-color:#e53e3e}.attach-preview{display:flex;align-items:center;gap:10px;margin-bottom:6px}.attach-preview[hidden]{display:none}.pending-doc{padding:6px 10px;border-radius:8px;background:#eef6f6;color:#075e5d;font-size:13px;font-weight:600;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pending-doc[hidden]{display:none}.bubble.sending{opacity:.72}.bubble.failed{box-shadow:0 0 0 1.5px #e53e3e inset}.send-failed{color:#c53030;font-weight:700}.link-btn{border:0;background:none;padding:0 2px;color:#006e73;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .list-count{padding:4px 10px 92px;text-align:center;color:var(--muted);font-size:11px}
+
+/* Itens 1-4 do layout: autor da mensagem, espera, confirmação de entrega, prévia com autor */
+.bubble .author{display:block;font-size:11px;font-weight:700;margin-bottom:2px;color:#006e73}
+.bubble.out.by-ai{background:#e6e3fb;border-color:#c9c2f2}.bubble.out.by-ai .author{color:#5b48c7}
+.bubble.out.by-billing{background:#fdf0d8;border-color:#ecd3a3}.bubble.out.by-billing .author{color:#8a5a00}
+.bubble.out.by-phone .author{color:#4a5568}
+.ticks{display:inline-block;margin-left:3px;font-size:11px;letter-spacing:-3px;color:#5f7f7d;font-weight:700}.ticks.read{color:#1d9bf0}.ticks.failed{color:#c53030;letter-spacing:0}
+.wait-tag.client{background:#fde7e7!important;color:#a12626!important;border-color:#f0bcbc!important;font-weight:700}
+.wait-tag.us{background:#eef1f4!important;color:#4a5568!important;border-color:#d5dbe2!important}
+.thread p .who{font-weight:700;color:#4a5568}
+.thread .thread-tags .wait-tag,.chat-top .header-tags .wait-tag,.header-tags .wait-tag{max-width:none!important;overflow:visible}
+/* Layout novo (etapa 1): visões verticais e lista mais limpa */
+.queue-tabs{display:flex!important;flex-direction:column;gap:2px!important;background:transparent!important;border:0!important;padding:0!important;margin:8px 0!important;border-radius:0!important}
+.queue-tab{display:flex!important;align-items:center;justify-content:flex-start!important;gap:8px;min-height:0!important;padding:7px 10px!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#334155!important;font-size:13px!important;font-weight:500!important;text-align:left;box-shadow:none!important;overflow:visible!important}
+.queue-tab:hover{background:#f2f6f7!important}
+.queue-tab[aria-pressed=true]{background:#e3f4f3!important;color:var(--teal-dark)!important;font-weight:700!important}
+.queue-tab.urgent{color:#a12626!important}.queue-tab.urgent[aria-pressed=true]{background:#fdeeee!important}
+.queue-tab small{margin-left:auto;font-size:12px!important;font-weight:700;background:#eef1f4;color:#4a5568!important;border-radius:999px;padding:1px 8px;display:inline-flex;gap:4px;align-items:center}
+.queue-tab small.has{background:#d93c3c;color:#fff!important}
+.thread{min-height:0!important;grid-template-columns:38px minmax(0,1fr) auto!important;padding:10px 12px!important;border-bottom:1px solid #edf1f4!important;position:relative}
+.thread[aria-pressed=true]{background:#eef8f7}.thread[aria-pressed=true]:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--teal)}
+.thread .avatar{position:relative;overflow:visible;width:36px;height:36px}
+.avatar .ch{position:absolute;right:-5px;bottom:-4px;min-width:18px;height:17px;padding:0 3px;border-radius:999px;border:2px solid #fff;font-size:8px;font-style:normal;font-weight:800;display:grid;place-items:center;color:#fff;background:#d0861f;line-height:1}
+.avatar .ch.meta{background:#1877f2}
+.thread-body{min-width:0}.thread p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 4px!important}
+.thread-meta{display:flex;align-items:center;gap:5px;min-width:0}
+.label-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;box-shadow:0 0 0 1px #0000001a}
+.who-line{font-size:11px;color:#5a6676;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.thread-time{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.wait-pill{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.wait-pill.client{background:#fde7e7;color:#a12626}.wait-pill.us{background:#eef1f4;color:#5a6676;font-weight:600}.wait-pill.ai{background:#ece9fb;color:#5b47c9}
+.unread-badge{background:var(--teal);color:#fff;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.doc-card{display:flex;align-items:center;gap:10px;background:#ffffffb3;border:1px solid #c9e2db;border-radius:8px;padding:8px 10px;margin:2px 0 4px;min-width:200px;max-width:320px}
+.doc-card .ic{width:30px;height:36px;color:#fff;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:800;flex:0 0 30px}
+.doc-card b{font-size:13px;word-break:break-word;display:block}.doc-card small{display:block;color:#718096;font-size:11px}
 </style>
 </head>
 <body>
@@ -206,7 +241,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list-wrap"><div class="list" id="list"></div><div class="list-jump" id="list-jump" hidden><button type="button" id="jump-top" title="Ir para as conversas mais novas" aria-label="Ir para as conversas mais novas">↑</button><button type="button" id="jump-bottom" title="Ir para as conversas mais antigas" aria-label="Ir para as conversas mais antigas">↓</button></div></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Visões de atendimento"><button type="button" class="queue-tab urgent" data-queue="reply" aria-pressed="true">● Precisam de resposta<small id="reply-count">—</small></button><button type="button" class="queue-tab" data-queue="mine" aria-pressed="false">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">Anúncios com a IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todas<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list-wrap"><div class="list" id="list"></div><div class="list-jump" id="list-jump" hidden><button type="button" id="jump-top" title="Ir para as conversas mais novas" aria-label="Ir para as conversas mais novas">↑</button><button type="button" id="jump-bottom" title="Ir para as conversas mais antigas" aria-label="Ir para as conversas mais antigas">↓</button></div></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -329,14 +364,27 @@ function clearChat() {
  detailsOpen=!compact.matches;
  $('board').classList.remove('active-thread');
 }
-let activeQueue='mine';
+let activeQueue='reply';
 const LIST_PAGE=10;let listLimit=LIST_PAGE,listHasMore=false,listLoadingMore=false,listLastJid='';
 function resetListLimit(){listLimit=LIST_PAGE;listLastJid='';const l=$('list');if(l)l.scrollTop=0;}
 let recentByChat={},refreshAgain=false;
 const ownerLabel=p=>p.cycleStatus==='human'?(p.ownerName|| (p.mine?'Você':'Responsável atribuído')):p.cycleStatus==='ai'?(p.aiFinished?'Aguardando atendente':'Agente IA'):'Aguardando';
 function ageInfo(at){if(!Number.isFinite(at)||at<=0)return null;const m=Math.max(0,Math.floor((Date.now()-at)/60000)),h=Math.floor(m/60),d=Math.floor(h/24);return {label:d?d+'d '+h%24+'h':h?h+'h '+m%60+'min':m+'min',tone:m>=1440?'old':m>=120?'hot':m>=30?'warm':''};}
 function ageMarkup(p){const a=ageInfo(p.openedAt);return a?'<span class="channel-tag age-tag '+a.tone+'" data-opened-at="'+p.openedAt+'" title="Tempo desde a abertura deste atendimento">◷ '+a.label+'</span>':'';}
-function updateAges(){document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
+const firstName=v=>String(v||'').trim().split(/\s+/)[0]||'';
+const authorKind=m=>m.direction!=='out'?'':m.authorKind||(String(m.id||'').startsWith('billing')?'billing':'');
+const authorName=m=>{const k=authorKind(m);return k==='ai'?'IA':k==='billing'?'Cobrança automática':k==='phone'?'Pelo celular':k==='human'?(m.author||'Atendente'):'';};
+function waitInfo(p){const d=p.direction,at=Number(p.at);if(!Number.isFinite(at)||at<=0||!['in','out'].includes(d))return null;const a=ageInfo(at);return a?{client:d==='in',label:(d==='in'?'Cliente aguarda ':'Aguardando cliente · ')+a.label}:null;}
+function waitMarkup(p){const w=waitInfo(p);return w?'<span class="channel-tag wait-tag '+(w.client?'client':'us')+'" data-wait-at="'+Number(p.at)+'" data-wait-client="'+(w.client?1:0)+'" title="'+(w.client?'A última mensagem é do cliente e ainda não foi respondida':'A última mensagem é nossa')+'">'+(w.client?'● ':'')+escapeHtml(w.label)+'</span>':'';}
+function previewMarkup(p){const body=escapeHtml(p.body||'Nova conversa');if(p.direction!=='out')return body;const k=authorKind(p);const who=k==='ai'?'IA':k==='billing'?'Cobrança':k==='human'&&p.author?firstName(p.author):'Você';return '<span class="who">'+escapeHtml(who)+':</span> '+body;}
+function ticksMarkup(m){const st=String(m.status||'').toLowerCase();if(/fail|error/.test(st))return '<span class="ticks failed" title="Falhou'+(m.error?': '+escapeHtml(m.error):'')+'">⚠</span>';if(/read|played/.test(st))return '<span class="ticks read" title="Lida">✓✓</span>';if(/deliver/.test(st))return '<span class="ticks" title="Entregue">✓✓</span>';if(/pending/.test(st))return '<span class="ticks" title="Enviando">🕓</span>';return '<span class="ticks" title="Enviada">✓</span>';}
+function channelCode(p){const l=connectionLabel(p),n=(l.match(/\d+/)||[''])[0].slice(0,2);return ((p.channel==='meta'?'A':(l.match(/[A-Za-zÀ-ú]/)||['W'])[0].toUpperCase())+n).slice(0,3);}
+function listAvatar(p){return `<span class="avatar" aria-hidden="true">${p?.name?.trim()?escapeHtml(initials(nameFor(p))):icon('person')}<i class="ch${p.channel==='meta'?' meta':''}">${escapeHtml(channelCode(p))}</i></span>`;}
+function labelDots(p){return (p.labels||[]).map(l=>{const c=/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#087d82';return '<span class="label-dot" style="background:'+c+'" title="'+escapeHtml(l.name)+'" aria-label="Etiqueta '+escapeHtml(l.name)+'"></span>';}).join('');}
+function waitPill(p){if(p.cycleStatus==='ai'&&!p.aiFinished)return '<span class="wait-pill ai" title="A IA está conduzindo esta conversa">IA</span>';const w=waitInfo(p);if(!w)return '';return w.client?'<span class="wait-pill client" data-wait-at="'+Number(p.at)+'" data-wait-short="1" title="O cliente está esperando resposta">'+escapeHtml(ageInfo(Number(p.at)).label)+'</span>':'<span class="wait-pill us" title="A última mensagem é nossa">aguardando cliente</span>';}
+function dayLabel(at){const d=day(at);if(d===day(Date.now()))return 'Hoje';if(d===day(Date.now()-864e5))return 'Ontem';return d;}
+function docMarkup(body){const name=String(body||'').replace(/^\[Documento\]\s*/,'').trim()||'Documento';const ext=((name.match(/\.([a-z0-9]{2,4})$/i)||[])[1]||'doc').toUpperCase();const color=ext==='PDF'?'#e8584a':/^XLS|CSV/.test(ext)?'#2f855a':/^DOC/.test(ext)?'#2b6cb0':'#718096';return '<div class="doc-card"><span class="ic" style="background:'+color+'">'+escapeHtml(ext)+'</span><span><b>'+escapeHtml(name)+'</b><small>Documento</small></span></div>';}
+function updateAges(){document.querySelectorAll('[data-wait-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.waitAt));if(a)el.textContent=el.dataset.waitShort?a.label:(el.dataset.waitClient==='1'?'● Cliente aguarda ':'Aguardando cliente · ')+a.label;});document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
 const ownerClass=p=>p.cycleStatus==='human'?'human':p.cycleStatus==='ai'&&!p.aiFinished?'ai':'waiting';
 function placeListMarkup(list,markup){
  if(list.dataset.markup===markup){updateListJump();return;}
@@ -359,10 +407,13 @@ function renderList() {
  const mine=threads.filter(p=>p.mine===true).sort((a,b)=>Math.max(b.at||0,b.assignedAt||0)-Math.max(a.at||0,a.assignedAt||0));
  const billing=threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human');
  const ai=threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human');
- const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
+ // Precisam de resposta: a última mensagem é do cliente, a IA não está cuidando e a conversa é minha ou está sem responsável. Mais antiga no topo.
+ const reply=threads.filter(p=>p.direction==='in'&&!(p.cycleStatus==='ai'&&!p.aiFinished)&&(p.mine===true||p.cycleStatus!=='human')).sort((a,b)=>(a.at||0)-(b.at||0));
+ const queueThreads=activeQueue==='all'?threads:activeQueue==='reply'?reply:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
  const countMarkup=list=>{const w=list.filter(isWaiting).length;return String(list.length)+(w?' <span class="wait-count" title="'+w+' aguardando atendente" aria-label="'+w+' aguardando atendente">'+w+'</span>':'');};
  $('billing-count').innerHTML=loading()||loadError()?'—':countMarkup(billing);
  $('mine-count').textContent=loading()||loadError()?'—':String(mine.length);
+ $('reply-count').textContent=loading()||loadError()?'—':String(reply.length);$('reply-count').classList.toggle('has',!loading()&&!loadError()&&reply.length>0);
  $('ai-count').innerHTML=loading()||loadError()?'—':countMarkup(ai);
  $('all-count').textContent=String(threads.length);
  $('queue-note').textContent='';
@@ -379,8 +430,8 @@ function renderList() {
  const shown=matches.slice(0,listLimit);listHasMore=matches.length>shown.length;listLastJid=shown.length?shown[shown.length-1].jid:'';
  const listFooter=matches.length?(listHasMore?'<div class="list-more" role="status"><span class="sync-spinner" aria-hidden="true"></span>Carregando...</div>':'')+'<div class="list-count">Mostrando '+shown.length+' de '+matches.length+' conversa'+(matches.length===1?'':'s')+'</div>':'';
  const listMarkup=shown.map(person=>
-  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${avatar(person)}<span><strong>${escapeHtml(nameFor(person))}</strong><p>${escapeHtml(person.body||'Nova conversa')}</p><span class="thread-tags"><span class="channel-tag">${escapeHtml(connectionLabel(person))}</span><span class="channel-tag owner-tag ${ownerClass(person)}">${escapeHtml(shortOwnerLabel(person))}</span>${ageMarkup(person)}${labelMarkup(person)}</span></span><span class="thread-time" style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span title="${escapeHtml(day(person.at)+' '+time(person.at))}">${listTime(person.at)}</span>${person.unreadCount>0?'<span aria-label="'+Number(person.unreadCount)+' mensagens não lidas" style="background:var(--teal);color:white;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
- ).join('')||`<div class="empty"><strong>${activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
+  `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${listAvatar(person)}<span class="thread-body"><strong>${escapeHtml(nameFor(person))}</strong><p>${previewMarkup(person)}</p><span class="thread-meta">${labelDots(person)}<span class="who-line" title="${escapeHtml(ownerLabel(person)+' · '+connectionLabel(person))}">${escapeHtml(shortOwnerLabel(person)+' · '+connectionLabel(person))}</span></span></span><span class="thread-time"><span title="${escapeHtml(day(person.at)+' '+time(person.at))}">${listTime(person.at)}</span>${waitPill(person)}${person.unreadCount>0?'<span class="unread-badge" aria-label="'+Number(person.unreadCount)+' mensagens não lidas">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
+ ).join('')||`<div class="empty"><strong>${activeQueue==='reply'?'Ninguém esperando resposta':activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='reply'?'Quando um cliente escrever e ninguém tiver respondido, a conversa aparece aqui.':activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
  placeListMarkup(listEl,listMarkup+listFooter);
  maybeLoadMore();
 }
@@ -398,11 +449,12 @@ function renderMessages() {
  const pend=(selected?.cycleId&&pendingOut.get(selected.cycleId))||[];
  const all=[...messages,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
  const markup=all.map(message=>{
-  const label=message.at?day(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
+  const label=message.at?dayLabel(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
   if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · IA</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
-  return `${header}<div class="bubble ${message.direction==='out'?'out':''}${message.pending?' '+message.pending.state:''}">${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':`<p>${escapeHtml(String(message.body||'').replace(/^\[Documento\] /,'📎 '))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?icon('check'):''}</small></div>`;
+  const kind=authorKind(message),who=message.pending?'Você':authorName(message);
+  return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
  }).join('')||(selected?.jid&&!recentByChat[selected.jid]?'<div class="empty">Carregando mensagens…</div>':'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>');
  if(log.dataset.markup!==markup){log.dataset.markup=markup;log.innerHTML=markup;if(nearBottom)log.scrollTop=log.scrollHeight;}
  for(const b of log.querySelectorAll('[data-retry]'))b.onclick=()=>retrySend(b.dataset.retry);
@@ -444,7 +496,7 @@ async function openLabelPicker(person){
  }};
  try{const result=await request('labels',{cycleId:person.cycleId});if(dialog.isConnected)paint(result);}catch(e){if(dialog.isConnected)status.textContent=e.message;}
 }
-function headerTags(p){return '<div class="header-tags"><span class="channel-tag owner-tag '+ownerClass(p)+'">'+escapeHtml(ownerLabel(p))+'</span><span class="channel-tag">'+escapeHtml(connectionLabel(p))+'</span>'+ageMarkup(p)+labelMarkup(p)+'<button type="button" class="header-label-add" data-add-label>+ Etiqueta</button></div>';}
+function headerTags(p){return '<div class="header-tags"><span class="channel-tag owner-tag '+ownerClass(p)+'">'+escapeHtml(ownerLabel(p))+'</span><span class="channel-tag">'+escapeHtml(connectionLabel(p))+'</span>'+waitPill(p)+labelMarkup(p)+'<button type="button" class="header-label-add" data-add-label>+ Etiqueta</button></div>';}
 function renderIdentity() {
  const name=escapeHtml(nameFor(selected)), phone=displayPhone(selected);
  const phoneMarkup=phone&&name===phone?'':`<p class="contact-phone${phone?'':' unavailable'}">${icon('phone')}${escapeHtml(phone || 'Telefone não disponível')}</p>`;
@@ -662,6 +714,7 @@ async function refresh() {
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
   if(selected?.cycleId&&(!contact||contact.cycleId!==selected.cycleId)){selected=null;messages=[];renderChat();}
   else if(contact&&(contact.mine!==selected.mine||contact.cycleStatus!==selected.cycleStatus||contact.aiFinished!==selected.aiFinished||contact.ownerName!==selected.ownerName)){selected=contact;renderChat();}
+  else if(contact&&(contact.direction!==selected.direction||contact.at!==selected.at)&&$('chat-identity')){Object.assign(selected,{direction:contact.direction,at:contact.at});renderIdentity();bindLabelButtons();}
   else if(contact&&(contact.name!==selected.name||contact.phone!==selected.phone)){
    Object.assign(selected,{name:contact.name,phone:contact.phone});
    if($('chat-identity'))renderIdentity();
