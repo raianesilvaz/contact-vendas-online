@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST',context:'POST'};
   let recording=null;const metaCycles=new Set();const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pela Evolution.';
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
@@ -63,6 +63,12 @@
           if(!claimed)throw Error('Atendimento indisponível ou sem autorização.');
           if(!signedOut)reply({value:{ok:true}});
           return;
+        }
+        if(action==='context'){
+          if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
+          const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_context',{p_cycle:payload.cycleId});
+          if(error)throw Error('Não foi possível carregar os dados da venda.');
+          if(!signedOut)reply({value:value||{}});return;
         }
         if(action==='history'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
