@@ -183,7 +183,7 @@
             for(const c of metaRows){
               metaCycles.add(c.cycle_id);
               const jid='Meta: '+c.instance_name+'|'+c.jid;
-              const msgs=(c.messages||[]).map(m=>({id:m.id,body:m.body||'',at:Number(m.at),direction:m.direction==='out'?'out':'in',status:m.status||null,error:m.errorTitle||null}));
+              const msgs=(c.messages||[]).map(m=>({id:m.id,body:m.body||'',at:Number(m.at),direction:m.direction==='out'?'out':'in',status:m.status||null,error:m.errorTitle||null,author:m.author||null,authorKind:m.authorKind||null}));
               recentByChat[jid]=msgs;
               const latest=msgs[msgs.length-1];
               active.push({...latest,jid,phone:c.phone?'+'+c.phone:'',name:c.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||Date.parse(c.opened_at),openedAt:Date.parse(c.opened_at),labels:[...(c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[]),...(labelMap.get(c.cycle_id)||[])],instanceLabel:String(c.instance_label||'API oficial').slice(0,40),ad:c.ad&&typeof c.ad==='object'?c.ad:null,windowExpiresAt:Date.parse(c.service_window_expires_at),handoff:c.handoff&&typeof c.handoff==='object'?c.handoff:null,cycleId:c.cycle_id,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,channel:'meta',cycleStatus:c.status==='human'&&c.assigned!==false?'human':'ai',aiFinished:c.status==='human'&&c.assigned===false,mine:c.mine===true,ownerName:c.owner_name||'',full:c.full===true,unreadCount:Number(c.unread)||0});
