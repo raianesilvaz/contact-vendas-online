@@ -124,6 +124,11 @@
           const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
           reply({value:{data}});return;
         }
+        const rpcValue=async(fn,args)=>{const {data:v,error:e}=await window.supabaseClient.rpc(fn,args);if(e)throw Error(e.message||'Falha ao salvar.');return v;};
+        if(action==='note'){if(metaCycles.has(payload?.cycleId))throw Error('A nota interna ainda não está disponível no número oficial.');const v=await rpcValue('contact_attendance_add_note',{p_cycle:payload?.cycleId,p_body:String(payload?.body||'')});if(!signedOut)reply({value:v});return;}
+        if(action==='quickReplies'){const v=await rpcValue('contact_attendance_quick_replies');if(!signedOut)reply({value:Array.isArray(v)?v:[]});return;}
+        if(action==='quickReplySave'){const v=await rpcValue('contact_attendance_quick_reply_save',{p_id:payload?.id||null,p_shortcut:String(payload?.shortcut||''),p_body:String(payload?.body||'')});if(!signedOut)reply({value:v});return;}
+        if(action==='quickReplyDelete'){await rpcValue('contact_attendance_quick_reply_delete',{p_id:payload?.id});if(!signedOut)reply({value:{ok:true}});return;}
         const headers={Authorization:'Bearer '+accessToken,'Content-Type':'application/json'};
         const call=async body=>{
           const res=await fetch('/api/evolution/health',{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error'});
@@ -173,7 +178,7 @@
           if(cycle?.full){
             const {data:notes,error:notesError}=await window.supabaseClient.rpc('contact_attendance_ai_notes',{p_id:cycle.cycleId});
             if(notesError)throw Error('Não foi possível carregar as notas internas.');
-            recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal'}))].sort((a,b)=>a.at-b.at);
+            recentByChat[payload.jid]=[...(recentByChat[payload.jid]||[]),...(Array.isArray(notes)?notes:[]).map(n=>({id:n.id,body:n.body,at:Date.parse(n.at),direction:'internal',author:n.author||null}))].sort((a,b)=>a.at-b.at);
           }
         }
         try{

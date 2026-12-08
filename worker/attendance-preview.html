@@ -219,6 +219,38 @@
 .doc-card{display:flex;align-items:center;gap:10px;background:#ffffffb3;border:1px solid #c9e2db;border-radius:8px;padding:8px 10px;margin:2px 0 4px;min-width:200px;max-width:320px}
 .doc-card .ic{width:30px;height:36px;color:#fff;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:800;flex:0 0 30px}
 .doc-card b{font-size:13px;word-break:break-word;display:block}.doc-card small{display:block;color:#718096;font-size:11px}
+/* Campo de mensagem novo (etapa 3) */
+.composer{padding:10px 14px 12px!important;display:flex;flex-direction:column;gap:8px;border-top:1px solid #e3e8ee;background:#fff}
+.compose-tabs{display:flex;align-items:center;gap:6px}
+.ctab{padding:6px 14px;border-radius:8px;background:transparent;font-weight:700;font-size:13px;color:#5a6676}
+.ctab[aria-selected=true]{background:#e3f4f3;color:#0b5e60}
+.ctab.note{color:#8a6d00}.ctab.note[aria-selected=true]{background:#fff3cd;color:#7a5c00}
+.compose-status{margin-left:auto;font-size:12px;font-weight:700;color:#2f855a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compose-status.warn{color:#b7791f}.compose-status.closed{color:#c53030}
+.compose-box{position:relative}
+.compose-box textarea{width:100%;min-height:48px;max-height:160px;resize:vertical;border:1px solid #d5dde3;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.4;background:#fff;box-sizing:border-box}
+.compose-box textarea:focus{outline:2px solid #8fd3cf;border-color:#008b8b}
+.composer.note-mode .compose-box textarea{background:#fffbea;border-color:#ecd9a0}
+.composer.note-mode #pick-file,.composer.note-mode #record-audio,.composer.note-mode #qr-btn{display:none}
+.composer.note-mode #send{background:#d4a017;border-color:#d4a017}
+.compose-line{display:flex!important;align-items:center;gap:6px}
+.compose-line .tool{width:36px;height:36px;border:1px solid #d5dde3!important;border-radius:9px!important;background:#fff!important;display:grid;place-items:center;font-size:16px;padding:0}
+.compose-line .compose-note{margin:0 0 0 6px!important;font-size:11.5px;color:#718096;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compose-line #send{margin-left:auto;min-width:96px;justify-content:center}
+.compose-pop{position:absolute;left:0;bottom:calc(100% + 6px);z-index:20;background:#fff;border:1px solid #d5dde3;border-radius:10px;box-shadow:0 8px 24px #18343e26}
+.emoji-pop{display:grid;grid-template-columns:repeat(11,32px);gap:2px;padding:8px}
+.emoji-pop[hidden],.qr-pop[hidden]{display:none}
+.emoji-pop .emoji{width:32px;height:32px;border-radius:6px;background:transparent;font-size:18px}.emoji-pop .emoji:hover{background:#eef4f5}
+.qr-pop{width:min(460px,100%);max-height:280px;overflow:auto;padding:6px}
+.qr-head{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 6px;font-size:12px;color:#4a5568}
+.qr-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px}
+.qr-item b{color:#0b5e60;white-space:nowrap}.qr-item span{flex:1;color:#4a5568;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr-item.on,.qr-item:hover{background:#eef8f7}
+.qr-mini{width:22px;height:22px;border-radius:5px;background:transparent;color:#718096;font-size:13px}.qr-mini:hover{background:#e2e8f0}
+.qr-empty{padding:10px;color:#718096;font-size:12.5px}
+.qr-form{display:flex;flex-direction:column;gap:8px;padding:6px}.qr-form label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:#4a5568}.qr-form small{font-weight:400;color:#718096}
+.qr-form input,.qr-form textarea{border:1px solid #d5dde3;border-radius:7px;padding:7px 9px;font-size:13px;font-weight:400}
+.qr-actions{display:flex;justify-content:flex-end;gap:6px}
 </style>
 </head>
 <body>
@@ -445,7 +477,7 @@ function renderMessages() {
   const label=message.at?dayLabel(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
-  if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · IA</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
+  if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · ${escapeHtml(message.author||'IA')}</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
   const kind=authorKind(message),who=message.pending?'Você':authorName(message);
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
  }).join('')||(selected?.jid&&!recentByChat[selected.jid]?'<div class="empty">Carregando mensagens…</div>':'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>'));
@@ -469,6 +501,10 @@ function closeDetails() {
  renderDetailsVisibility();
  $('show-info').focus();
 }
+function composeStatusMarkup(p){if(p.channel==='meta'){const w=windowInfo(p);if(!w)return '';return '<span class="compose-status '+(w.open?(w.warn?'warn':'ok'):'closed')+'">● '+escapeHtml(w.open?'Janela do WhatsApp aberta · '+w.text.replace('Janela de 24h: ','').replace(' restantes',' restantes'):'Janela do WhatsApp fechada · só modelo aprovado')+'</span>';}return '<span class="compose-status ok">● Enviando por '+escapeHtml(connectionLabel(p))+'</span>';}
+const EMOJIS='😊 😀 😁 😂 🙂 😉 😍 🥰 😘 🤗 🤔 😅 😢 😭 😡 🙏 👍 👎 👏 🙌 💪 👋 ✌️ 👌 ✅ ❌ ⚠️ ❗ ❓ 📌 📎 📄 💰 💵 💳 🧾 📅 ⏰ 📞 📱 💬 📍 🏠 🚀 🎉 ❤️ 💙 💚 ⭐ 🔥 🌟 ☀️ 🌙'.split(' ');
+let quickReplies=null,quickRepliesLoading=null,composeMode='reply',composeModeKey='';
+function loadQuickReplies(force){if(!force&&quickReplies)return Promise.resolve(quickReplies);if(!force&&quickRepliesLoading)return quickRepliesLoading;quickRepliesLoading=request('quickReplies').then(v=>{quickReplies=Array.isArray(v)?v:[];return quickReplies;}).catch(()=>{quickReplies=quickReplies||[];return quickReplies;}).finally(()=>{quickRepliesLoading=null;});return quickRepliesLoading;}
 function adCardMarkup(p){const a=p&&p.ad;if(!a||typeof a!=='object'||(!a.headline&&!a.body))return '';const origin=a.sourceType==='post'?'post impulsionado':'anúncio';const link=typeof a.sourceUrl==='string'&&/^https:\/\//.test(a.sourceUrl)?'<a href="'+escapeHtml(a.sourceUrl)+'" target="_blank" rel="noopener noreferrer">Ver anúncio ↗</a>':'';return '<div class="ad-card" role="note" aria-label="Anúncio de origem"><div class="ad-card-head"><span class="ad-card-tag">📣 Cliente veio de '+origin+'</span><span class="ad-card-badge">Informação</span></div>'+(a.headline?'<strong>'+escapeHtml(a.headline)+'</strong>':'')+(a.body?'<p>'+escapeHtml(a.body)+'</p>':'')+link+'</div>';}
 function shortOwnerLabel(p){const l=ownerLabel(p);return l==='Aguardando atendente'?'Aguardando':l;}
 function windowInfo(p){if(p.channel!=='meta'||!Number.isFinite(p.windowExpiresAt))return null;const left=p.windowExpiresAt-Date.now();if(left<=0)return {open:false,text:'Janela de 24h fechada · só template aprovado'};const h=Math.floor(left/3600000),m=Math.floor(left%3600000/60000);return {open:true,warn:left<7200000,text:'Janela de 24h: '+(h?h+'h ':'')+m+'min restantes'};}
@@ -509,9 +545,10 @@ function renderChat() {
  }
  const person=selected;
  const canSend=person.mine===true&&person.cycleStatus==='human';
+ const isMetaChat=person.channel==='meta';
  panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&(["waiting","ai"].includes(person.cycleStatus)||(person.canAdminClaim===true&&person.cycleStatus==="human"&&!person.mine))?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila da IA">Devolver para IA</button><button class="btn" disabled>Transferir</button><button class="btn" id="finish" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"}>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
  <div class="chat-meta"><span>${escapeHtml(connectionLabel(person))}</span><span>${person.cycleStatus==='human'?'Com '+escapeHtml(ownerLabel(person)):person.cycleStatus==='ai'?(person.aiFinished?'IA concluída · aguardando atendente':'IA atendendo'):'Aguardando atendente'}</span>${windowMarkup(person)}<span class="meta-hint">${canSend?'Envio liberado':'Assuma para responder'}</span></div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
- <form class="composer" id="composer" ${canSend?'':'hidden'}><div id="audio-preview" class="recording-bar" hidden><span class="rec-dot" aria-hidden="true"></span><strong>Gravando</strong><span id="record-clock">0:00</span><span class="rec-hint">Clique no ➤ para enviar</span><button type="button" class="btn" id="cancel-audio">Cancelar</button></div><div id="image-preview" class="attach-preview" hidden><img id="pending-image" alt="Prévia" style="max-height:100px;max-width:100%;border-radius:8px"><span id="pending-doc" class="pending-doc" hidden></span><button type="button" class="btn" id="cancel-image">Remover</button></div><div class="compose-line"><input type="file" id="attach-file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" hidden><button type="button" class="btn icon" id="pick-file" title="Anexar imagem ou documento" aria-label="Anexar imagem ou documento"><svg viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/></svg></button><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="1" maxlength="2000" placeholder="Digite uma mensagem…"></textarea><button type="button" class="btn icon" id="record-audio" title="Gravar áudio" aria-label="Gravar áudio"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><button class="btn primary" id="send" type="submit">${icon('send')} Enviar</button></div><p class="compose-note">Enter envia · Shift + Enter quebra a linha</p></form><div class="pilot-compose" ${canSend?'hidden':''}><span>Assuma esta conversa para enviar mensagens ao cliente.</span></div>`;
+ <form class="composer" id="composer" ${canSend?'':'hidden'}><div id="audio-preview" class="recording-bar" hidden><span class="rec-dot" aria-hidden="true"></span><strong>Gravando</strong><span id="record-clock">0:00</span><span class="rec-hint">Clique no ➤ para enviar</span><button type="button" class="btn" id="cancel-audio">Cancelar</button></div><div id="image-preview" class="attach-preview" hidden><img id="pending-image" alt="Prévia" style="max-height:100px;max-width:100%;border-radius:8px"><span id="pending-doc" class="pending-doc" hidden></span><button type="button" class="btn" id="cancel-image">Remover</button></div><div class="compose-tabs" role="tablist" aria-label="Tipo de mensagem"><button type="button" class="ctab" data-mode="reply" role="tab" aria-selected="true">Responder</button><button type="button" class="ctab note" data-mode="note" role="tab" aria-selected="false" ${isMetaChat?'disabled title="A nota interna ainda não está disponível no número oficial"':''}>Nota interna</button>${composeStatusMarkup(person)}</div><div class="compose-box"><div id="qr-pop" class="compose-pop qr-pop" hidden></div><div id="emoji-pop" class="compose-pop emoji-pop" hidden></div><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="2" maxlength="2000" placeholder="Digite uma mensagem… use / para respostas rápidas"></textarea></div><div class="compose-line"><input type="file" id="attach-file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" hidden><button type="button" class="btn icon tool" id="pick-file" title="Anexar imagem ou documento" aria-label="Anexar imagem ou documento"><svg viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/></svg></button><button type="button" class="btn icon tool" id="emoji-btn" title="Emoji" aria-label="Inserir emoji">😊</button><button type="button" class="btn icon tool" id="qr-btn" title="Respostas rápidas" aria-label="Respostas rápidas">⚡</button><button type="button" class="btn icon tool" id="record-audio" title="Gravar áudio" aria-label="Gravar áudio"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><span class="compose-note">Enter envia · Shift+Enter quebra linha</span><button class="btn primary" id="send" type="submit">Enviar</button></div></form><div class="pilot-compose" ${canSend?'hidden':''}><span>Assuma esta conversa para enviar mensagens ao cliente.</span></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
  <div class="contact" id="contact-identity"></div>
  <dl class="details-channel"><div class="channel-item"><span class="channel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.5-.8L4 20l1.3-4.5A8 8 0 1 1 20 11.5Z"/></svg></span><div><dt>Canal</dt><dd>WhatsApp</dd></div></div><div class="channel-item"><span class="channel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg></span><div><dt>Responsável</dt><dd>${escapeHtml(ownerLabel(person))}</dd></div></div><div class="channel-item"><span class="channel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M10 17h4"/></svg></span><div><dt>Número conectado</dt><dd>${escapeHtml(connectionLabel(person))}</dd></div></div></dl>${attendanceInfoMarkup(person)}<div class="contact-fields"><label>Etiquetas<span id="contact-labels">${labelMarkup(person)}</span><button type="button" class="btn" data-add-label>+ Etiqueta</button></label><h3 style="font-size:13px;margin:4px 0 0">Informações do cliente</h3>${[['name','Nome completo',nameFor(person)],['cpf','CPF',''],['birth','Data de nascimento',''],['mother','Nome da mãe',''],['email','E-mail',''],['phone','Telefone',phoneFor(person)],['phone2','Segundo telefone',''],['cep','CEP',''],['city','Cidade',''],['address','Endereço',''],['number','Número',''],['district','Bairro',''],['state','Estado',''],['origin','Origem',''],['plan','Plano de interesse',''],['due','Vencimento',''],['autoDebit','Débito automático','']].map(([key,label,value])=>'<label>'+label+'<input disabled data-contact-field="'+key+'" maxlength="200" value="'+escapeHtml(value)+'"></label>').join('')}<label>Observações internas<textarea disabled data-contact-field="notes" maxlength="2000" rows="3"></textarea></label><button class="btn primary" id="save-contact" disabled>Salvar contato</button><button class="btn" id="attendance-history" type="button">Histórico de atendimentos</button><button class="btn" id="new-sale" type="button" disabled>Cadastrar venda</button><p class="pilot-hint">Carregando ficha...</p></div>`;
@@ -627,11 +664,11 @@ function renderChat() {
  $('close-info').onclick=closeDetails;
  details.onkeydown=event=>{if(event.key==='Escape')closeDetails();};
  renderDetailsVisibility();
- const draft=$('draft'),form=$('composer'),send=$('send');
+ const draft=$('draft'),form=$('composer'),send=form.querySelector('button[type=submit]');
  const isMeta=person.channel==='meta';
  let media=null,recording=false,recordBusy=false,recordTimer=null,recordClock=null,recordStarted=0;
  const mic=$('record-audio'),micIcon=mic.innerHTML;
- const updateSend=()=>{send.disabled=recording||recordBusy||(!media&&!draft.value.trim());};
+ const updateSend=()=>{send.disabled=composeMode==='note'?(savingNote||!draft.value.trim()):(recording||recordBusy||(!media&&!draft.value.trim()));};
  const clearMedia=()=>{media=null;$('attach-file').value='';$('image-preview').hidden=true;$('pending-image').removeAttribute('src');$('pending-image').hidden=false;$('pending-doc').hidden=true;updateSend();};
  const resetMic=()=>{clearTimeout(recordTimer);clearInterval(recordClock);recording=false;mic.innerHTML=micIcon;mic.title='Gravar áudio';mic.classList.remove('recording');$('audio-preview').hidden=true;updateSend();};
  const onlyText=()=>{notify('O número oficial ainda envia só texto.');};
@@ -678,11 +715,66 @@ function renderChat() {
    $('image-preview').hidden=false;updateSend();draft.focus();
   }catch(e){$('attach-file').value='';notify(e.message);}};
  draft.value=drafts.get(keyFor(person))||'';updateSend();
- draft.oninput=()=>{drafts.set(keyFor(person),draft.value);updateSend();};
- draft.onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}};
+ // Abas Responder / Nota interna
+ if(composeModeKey!==keyFor(person)){composeMode='reply';composeModeKey=keyFor(person);}
+ if(isMeta&&composeMode==='note')composeMode='reply';
+ let savingNote=false;
+ const applyMode=()=>{const note=composeMode==='note';form.classList.toggle('note-mode',note);for(const t of form.querySelectorAll('.ctab'))t.setAttribute('aria-selected',String(t.dataset.mode===composeMode));draft.placeholder=note?'Escreva uma nota para a equipe… o cliente não vê':'Digite uma mensagem… use / para respostas rápidas';send.textContent=note?'Salvar nota':'Enviar';if(note){clearMedia();if(recording||recordBusy)$('cancel-audio').click();}updateSend();};
+ for(const t of form.querySelectorAll('.ctab'))t.onclick=()=>{if(t.disabled)return;composeMode=t.dataset.mode;applyMode();closePops();draft.focus();};
+ // Emoji
+ const emojiPop=$('emoji-pop'),qrPop=$('qr-pop');
+ const closePops=()=>{emojiPop.hidden=true;qrPop.hidden=true;qrState.open=false;};
+ const insertText=text=>{const st=draft.selectionStart??draft.value.length,en=draft.selectionEnd??draft.value.length;draft.value=draft.value.slice(0,st)+text+draft.value.slice(en);const pos=st+text.length;draft.focus();draft.setSelectionRange(pos,pos);draft.oninput();};
+ emojiPop.innerHTML=EMOJIS.map(e=>'<button type="button" class="emoji" data-emoji="'+e+'">'+e+'</button>').join('');
+ emojiPop.onclick=e=>{const b=e.target.closest('[data-emoji]');if(b){insertText(b.dataset.emoji);}};
+ $('emoji-btn').onclick=()=>{const open=emojiPop.hidden;closePops();emojiPop.hidden=!open;};
+ // Respostas rápidas: digite "/" no começo ou clique no ⚡
+ const qrState={open:false,filter:'',index:0,items:[],full:false,editing:null};
+ const fillReply=body=>String(body||'').replace(/\{nome\}/gi,firstName(nameFor(person))||'');
+ const pickReply=r=>{draft.value=fillReply(r.body);draft.focus();draft.setSelectionRange(draft.value.length,draft.value.length);closePops();draft.oninput();};
+ const renderQr=()=>{
+  if(!qrState.open){qrPop.hidden=true;return;}
+  emojiPop.hidden=true;qrPop.hidden=false;
+  if(qrState.editing){const ed=qrState.editing;qrPop.innerHTML='<div class="qr-form"><strong>'+(ed.id?'Editar resposta':'Nova resposta rápida')+'</strong><label>Atalho<input id="qr-short" maxlength="31" placeholder="ex.: pix" value="'+escapeHtml(ed.shortcut||'')+'"></label><label>Texto <small>use {nome} para o primeiro nome do cliente</small><textarea id="qr-body" rows="3" maxlength="2000">'+escapeHtml(ed.body||'')+'</textarea></label><div class="qr-actions"><button type="button" class="btn" data-qr="cancel">Cancelar</button><button type="button" class="btn primary" data-qr="save">Salvar</button></div></div>';$('qr-short').focus();return;}
+  if(!quickReplies){qrPop.innerHTML='<div class="qr-empty">Carregando…</div>';return;}
+  const f=qrState.filter.toLowerCase();
+  qrState.items=quickReplies.filter(r=>!f||r.shortcut.includes(f)||String(r.body).toLowerCase().includes(f));
+  if(qrState.index>=qrState.items.length)qrState.index=0;
+  qrPop.innerHTML='<div class="qr-head"><strong>Respostas rápidas</strong><button type="button" class="link-btn" data-qr="new">＋ Nova</button></div>'+(qrState.items.map((r,i)=>'<div class="qr-item'+(i===qrState.index?' on':'')+'" data-qr-pick="'+i+'"><b>/'+escapeHtml(r.shortcut)+'</b><span>'+escapeHtml(fillReply(r.body))+'</span>'+(r.canEdit?'<button type="button" class="qr-mini" data-qr-edit="'+i+'" title="Editar">✎</button><button type="button" class="qr-mini" data-qr-del="'+i+'" title="Excluir">×</button>':'')+'</div>').join('')||'<div class="qr-empty">'+(quickReplies.length?'Nenhuma resposta com esse atalho.':'Nenhuma resposta salva ainda. Clique em ＋ Nova.')+'</div>');
+  qrPop.querySelector('.qr-item.on')?.scrollIntoView({block:'nearest'});
+ };
+ const openQr=(filter,full)=>{qrState.open=true;qrState.filter=filter;qrState.full=full;renderQr();loadQuickReplies().then(()=>{if(form.isConnected)renderQr();});};
+ qrPop.onclick=async e=>{
+  const pick=e.target.closest('[data-qr-pick]'),ed=e.target.closest('[data-qr-edit]'),del=e.target.closest('[data-qr-del]'),act=e.target.closest('[data-qr]');
+  if(ed){const r=qrState.items[Number(ed.dataset.qrEdit)];qrState.editing={...r};renderQr();return;}
+  if(del){const r=qrState.items[Number(del.dataset.qrDel)];if(!r||!confirm('Excluir a resposta /'+r.shortcut+'?'))return;try{await request('quickReplyDelete',{id:r.id});await loadQuickReplies(true);renderQr();}catch(err){notify(err.message);}return;}
+  if(act){const a=act.dataset.qr;if(a==='new'){qrState.editing={shortcut:'',body:draft.value.trim()};renderQr();}else if(a==='cancel'){qrState.editing=null;renderQr();}else if(a==='save'){act.disabled=true;try{await request('quickReplySave',{id:qrState.editing.id||null,shortcut:$('qr-short').value,body:$('qr-body').value});qrState.editing=null;await loadQuickReplies(true);renderQr();notify('Resposta rápida salva.');}catch(err){notify(err.message);act.disabled=false;}}return;}
+  if(pick){const r=qrState.items[Number(pick.dataset.qrPick)];if(r)pickReply(r);}
+ };
+ $('qr-btn').onclick=()=>{if(qrState.open){closePops();return;}openQr('',true);};
+ const slashMatch=()=>{const m=/^\/([a-z0-9_-]*)$/i.exec(draft.value);return m?m[1]:null;};
+ draft.oninput=()=>{drafts.set(keyFor(person),draft.value);updateSend();if(composeMode==='reply'){const q=slashMatch();if(q!==null){qrState.index=0;openQr(q,false);}else if(qrState.open&&!qrState.full&&!qrState.editing)closePops();}};
+ draft.onkeydown=event=>{
+  if(qrState.open&&!qrState.editing&&qrState.items.length){
+   if(event.key==='ArrowDown'){event.preventDefault();qrState.index=(qrState.index+1)%qrState.items.length;renderQr();return;}
+   if(event.key==='ArrowUp'){event.preventDefault();qrState.index=(qrState.index-1+qrState.items.length)%qrState.items.length;renderQr();return;}
+   if((event.key==='Enter'||event.key==='Tab')&&!event.shiftKey){event.preventDefault();pickReply(qrState.items[qrState.index]);return;}
+  }
+  if(event.key==='Escape'&&(qrState.open||!emojiPop.hidden)){event.preventDefault();closePops();return;}
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}
+ };
+ const outside=e=>{if(!form.isConnected){document.removeEventListener('mousedown',outside);return;}if(!e.target.closest('.compose-pop,#emoji-btn,#qr-btn'))closePops();};
+ document.addEventListener('mousedown',outside);
+ applyMode();
  // Enviar não espera o servidor: limpa o campo, mantém o cursor e a mensagem aparece com relógio.
  form.onsubmit=event=>{
   event.preventDefault();const body=draft.value.trim();
+  if(composeMode==='note'){
+   if(!body||savingNote||selected?.cycleId!==person.cycleId)return;
+   savingNote=true;send.disabled=true;
+   request('note',{cycleId:person.cycleId,body}).then(()=>{if(keyFor(selected||{})===keyFor(person)){draft.value='';drafts.delete(keyFor(person));}notify('Nota interna salva.');refresh();}).catch(e=>notify(e.message)).finally(()=>{savingNote=false;if(form.isConnected){updateSend();draft.focus();}});
+   return;
+  }
   if((!body&&!media)||recording||recordBusy||!connected()||!canSend||selected?.cycleId!==person.cycleId)return;
   queueSend(person,body,media);
   draft.value='';drafts.delete(keyFor(person));clearMedia();draft.focus();
