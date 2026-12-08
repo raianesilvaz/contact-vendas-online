@@ -736,7 +736,7 @@ function renderChat() {
   if(!qrState.open){qrPop.hidden=true;return;}
   emojiPop.hidden=true;qrPop.hidden=false;
   if(qrState.editing){const ed=qrState.editing;qrPop.innerHTML='<div class="qr-form"><strong>'+(ed.id?'Editar resposta':'Nova resposta rápida')+'</strong><label>Atalho<input id="qr-short" maxlength="31" placeholder="ex.: pix" value="'+escapeHtml(ed.shortcut||'')+'"></label><label>Texto <small>use {nome} para o primeiro nome do cliente</small><textarea id="qr-body" rows="3" maxlength="2000">'+escapeHtml(ed.body||'')+'</textarea></label><div class="qr-actions"><button type="button" class="btn" data-qr="cancel">Cancelar</button><button type="button" class="btn primary" data-qr="save">Salvar</button></div></div>';$('qr-short').focus();return;}
-  if(!quickReplies){qrPop.innerHTML='<div class="qr-empty">Carregando…</div>';return;}
+  if(!quickReplies){qrPop.innerHTML='<div class="qr-head"><strong>Respostas rápidas</strong><button type="button" class="link-btn" data-qr="new">＋ Nova</button></div><div class="qr-empty">Carregando…</div>';return;}
   const f=qrState.filter.toLowerCase();
   qrState.items=quickReplies.filter(r=>!f||r.shortcut.includes(f)||String(r.body).toLowerCase().includes(f));
   if(qrState.index>=qrState.items.length)qrState.index=0;
