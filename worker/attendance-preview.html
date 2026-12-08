@@ -333,7 +333,10 @@ function queueSend(person,body,media){
 function runSend(item){const next=(sendChains.get(item.cycleId)||Promise.resolve()).then(()=>deliver(item));sendChains.set(item.cycleId,next.catch(()=>{}));}
 async function deliver(item){
  try{
-  const sent=await request('send',{cycleId:item.cycleId,requestId:item.key,message:item.body,media:item.media});
+  const raw=await request('send',{cycleId:item.cycleId,requestId:item.key,message:item.body,media:item.media});
+  // O número oficial devolve a hora em texto (ISO) e outro formato de jid: normaliza antes de mostrar.
+  const isMetaItem=item.person?.channel==='meta';const at=Number.isFinite(Number(raw.at))&&Number(raw.at)>0?Number(raw.at):(Date.parse(raw.at)||Date.now());
+  const sent={...raw,at,jid:isMetaItem?(item.person.jid||raw.jid):raw.jid,authorKind:raw.authorKind||'human',author:raw.author||'Você'};
   pendingOut.set(item.cycleId,(pendingOut.get(item.cycleId)||[]).filter(p=>p!==item));
   if(selected?.cycleId===item.cycleId){selected={...selected,jid:sent.jid};messages=messages.filter(m=>m.id!==sent.id);messages.push(sent);recentByChat[sent.jid]=messages;}
   const base=threads.find(t=>t.cycleId===item.cycleId)||item.person;
@@ -377,8 +380,8 @@ function displayPhone(person) {
 const nameFor = person => person?.name?.trim() || displayPhone(person) || 'Contato do WhatsApp';
 const initials = name => name.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
 const avatar = person => `<span class="avatar" aria-hidden="true">${person?.name?.trim()?escapeHtml(initials(nameFor(person))):icon('person')}</span>`;
-const time = at => at ? new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(at) : '';
-const day = at => new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'}).format(at);
+const time = at => (at=typeof at==='string'&&!/^\d+(\.\d+)?$/.test(at)?Date.parse(at):Number(at),Number.isFinite(at)&&at>0) ? new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(at) : '';
+const day = at => {at=typeof at==='string'&&!/^\d+(\.\d+)?$/.test(at)?Date.parse(at):Number(at);return Number.isFinite(at)&&at>0?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short'}).format(at):'';};
 // Horário na lista como no WhatsApp: hoje = hora, ontem = "Ontem", últimos 7 dias = dia da semana, antes = data.
 const spDay = at => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
 function listTime(at){
