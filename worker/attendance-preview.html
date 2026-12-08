@@ -282,6 +282,7 @@
 .side-hist div small{color:#718096;text-align:right}
 .side-hist .link-btn{margin-top:6px}
 .side-empty{margin:0;font-size:12px;color:#718096}
+.load-older{align-self:center;display:flex;align-items:center;gap:8px;margin:4px auto 10px;padding:6px 12px;border-radius:999px;background:#ffffffcc;color:#4a5568;font-size:12px}
 </style>
 </head>
 <body>
@@ -501,13 +502,17 @@ function summaryMarkup(body) {
  if(fields.length<2||fields.some(field=>!field))return '<p>'+escapeHtml(text)+'</p>';
  return '<dl class="summary-grid">'+fields.map(([,label,value])=>'<div'+(/^(plano|endereço|observações)/i.test(label)?' class="summary-wide"':'')+'><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>';
 }
+const MSG_PAGE=40;const msgWindow={key:'',limit:MSG_PAGE,restore:false,busy:false};
 function renderMessages() {
  const log=$('messages');if(!log)return;
  const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
  let lastDay='';
  const pend=(selected?.cycleId&&pendingOut.get(selected.cycleId))||[];
- const all=[...messages,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
- const markup=adCardMarkup(selected)+contextCardMarkup(selected)+(all.map(message=>{
+ const full=[...messages,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
+ // Mostra as mais recentes; ao rolar até o topo carrega as anteriores (sem pular a posição).
+ const histKey=selected?.cycleId||selected?.jid||'';if(msgWindow.key!==histKey){msgWindow.key=histKey;msgWindow.limit=MSG_PAGE;}
+ const hiddenCount=Math.max(0,full.length-msgWindow.limit);const all=hiddenCount?full.slice(-msgWindow.limit):full;
+ const markup=(hiddenCount?'<div class="load-older" role="status"><span class="sync-spinner" aria-hidden="true"></span>Role para cima para carregar '+hiddenCount+' mensage'+(hiddenCount===1?'m anterior':'ns anteriores')+'</div>':adCardMarkup(selected)+contextCardMarkup(selected))+(all.map(message=>{
   const label=message.at?dayLabel(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
@@ -515,7 +520,8 @@ function renderMessages() {
   const kind=authorKind(message),who=message.pending?'Você':authorName(message);
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
  }).join('')||(selected?.jid&&!recentByChat[selected.jid]?'<div class="empty">Carregando mensagens…</div>':'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>'));
- if(log.dataset.markup!==markup){log.dataset.markup=markup;log.innerHTML=markup;if(nearBottom)log.scrollTop=log.scrollHeight;}
+ if(log.dataset.markup!==markup){const keep=msgWindow.restore;const prevH=log.scrollHeight,prevTop=log.scrollTop;log.dataset.markup=markup;log.innerHTML=markup;if(keep){msgWindow.restore=false;log.scrollTop=log.scrollHeight-prevH+prevTop;}else if(nearBottom)log.scrollTop=log.scrollHeight;}
+ log.onscroll=()=>{if(log.scrollTop<80&&log.querySelector('.load-older')&&!msgWindow.busy){msgWindow.busy=true;setTimeout(()=>{msgWindow.limit+=MSG_PAGE;msgWindow.restore=true;msgWindow.busy=false;renderMessages();},150);}};
  renderSteps();
  for(const b of log.querySelectorAll('[data-retry]'))b.onclick=()=>retrySend(b.dataset.retry);
  for(const b of log.querySelectorAll('[data-discard]'))b.onclick=()=>discardSend(b.dataset.discard);
