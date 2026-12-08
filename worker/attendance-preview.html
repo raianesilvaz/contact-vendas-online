@@ -251,6 +251,14 @@
 .qr-form{display:flex;flex-direction:column;gap:8px;padding:6px}.qr-form label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:#4a5568}.qr-form small{font-weight:400;color:#718096}
 .qr-form input,.qr-form textarea{border:1px solid #d5dde3;border-radius:7px;padding:7px 9px;font-size:13px;font-weight:400}
 .qr-actions{display:flex;justify-content:flex-end;gap:6px}
+/* Etiquetas: menores no topo; no painel lateral fica só o botão */
+#contact-labels{display:none!important}
+.header-tags{flex-wrap:nowrap!important;overflow:hidden;gap:3px!important}
+.header-tags .channel-tag,.header-tags .wait-pill{height:18px!important;min-height:18px!important;font-size:10px!important;padding:0 6px!important;line-height:18px!important;border-radius:999px!important}
+.header-tags .contact-label{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block!important;flex:0 0 auto}
+.header-tags [hidden]{display:none!important}
+.header-tags .label-more{background:#eef1f4!important;color:#4a5568!important;border-color:#d5dbe2!important;cursor:default}
+.header-tags .header-label-add{height:18px!important;min-height:18px!important;width:22px;padding:0!important;font-size:13px!important;line-height:16px!important;border-radius:999px!important;flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -525,7 +533,10 @@ async function openLabelPicker(person){
  }};
  try{const result=await request('labels',{cycleId:person.cycleId});if(dialog.isConnected)paint(result);}catch(e){if(dialog.isConnected)status.textContent=e.message;}
 }
-function headerTags(p){return '<div class="header-tags"><span class="channel-tag owner-tag '+ownerClass(p)+'">'+escapeHtml(ownerLabel(p))+'</span><span class="channel-tag">'+escapeHtml(connectionLabel(p))+'</span>'+waitPill(p)+labelMarkup(p)+'<button type="button" class="header-label-add" data-add-label>+ Etiqueta</button></div>';}
+function headerTags(p){return '<div class="header-tags">'+waitPill(p)+labelMarkup(p)+'<span class="channel-tag label-more" hidden></span><button type="button" class="header-label-add" data-add-label title="Adicionar ou remover etiqueta" aria-label="Adicionar ou remover etiqueta">+</button></div>';}
+// Etiquetas que não cabem no topo viram "+N" (nome completo ao passar o mouse).
+function fitHeaderLabels(){const box=document.querySelector('#chat-identity .header-tags');if(!box)return;const chips=[...box.querySelectorAll('.contact-label')],more=box.querySelector('.label-more');chips.forEach(c=>c.hidden=false);more.hidden=true;let hidden=[];while(box.scrollWidth>box.clientWidth+1&&hidden.length<chips.length){const c=chips[chips.length-1-hidden.length];c.hidden=true;hidden.unshift(c.textContent);more.hidden=false;more.textContent='+'+hidden.length;more.title=hidden.join(', ');}}
+window.addEventListener('resize',()=>fitHeaderLabels());
 function renderIdentity() {
  const name=escapeHtml(nameFor(selected)), phone=displayPhone(selected);
  const phoneMarkup=phone&&name===phone?'':`<p class="contact-phone${phone?'':' unavailable'}">${icon('phone')}${escapeHtml(phone || 'Telefone não disponível')}</p>`;
@@ -533,6 +544,7 @@ function renderIdentity() {
  $('chat-identity').innerHTML=`<h2>${name}</h2>${phoneMarkup}${headerTags(selected)}`;
  $('contact-identity').innerHTML=`${avatar(selected)}<strong>${name}</strong>${phoneMarkup}`;
  bindLabelButtons();
+ requestAnimationFrame(fitHeaderLabels);
 }
 function renderChat() {
  const panel=$('conversation'),details=$('details');
