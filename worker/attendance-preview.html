@@ -199,14 +199,8 @@
 .wait-tag.us{background:#eef1f4!important;color:#4a5568!important;border-color:#d5dbe2!important}
 .thread p .who{font-weight:700;color:#4a5568}
 .thread .thread-tags .wait-tag,.chat-top .header-tags .wait-tag,.header-tags .wait-tag{max-width:none!important;overflow:visible}
-/* Layout novo (etapa 1): visões verticais e lista mais limpa */
-.queue-tabs{display:flex!important;flex-direction:column;gap:2px!important;background:transparent!important;border:0!important;padding:0!important;margin:8px 0!important;border-radius:0!important}
-.queue-tab{display:flex!important;align-items:center;justify-content:flex-start!important;gap:8px;min-height:0!important;padding:7px 10px!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#334155!important;font-size:13px!important;font-weight:500!important;text-align:left;box-shadow:none!important;overflow:visible!important}
-.queue-tab:hover{background:#f2f6f7!important}
-.queue-tab[aria-pressed=true]{background:#e3f4f3!important;color:var(--teal-dark)!important;font-weight:700!important}
-.queue-tab.urgent{color:#a12626!important}.queue-tab.urgent[aria-pressed=true]{background:#fdeeee!important}
-.queue-tab small{margin-left:auto;font-size:12px!important;font-weight:700;background:#eef1f4;color:#4a5568!important;border-radius:999px;padding:1px 8px;display:inline-flex;gap:4px;align-items:center}
-.queue-tab small.has{background:#d93c3c;color:#fff!important}
+/* Layout novo (etapa 1): lista mais limpa */
+.inbox-head{padding-top:12px!important}
 .thread{min-height:0!important;grid-template-columns:38px minmax(0,1fr) auto!important;padding:10px 12px!important;border-bottom:1px solid #edf1f4!important;position:relative}
 .thread[aria-pressed=true]{background:#eef8f7}.thread[aria-pressed=true]:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--teal)}
 .thread .avatar{position:relative;overflow:visible;width:36px;height:36px}
@@ -241,7 +235,7 @@
 <main class="workspace" aria-label="Conversas do WhatsApp">
   <div class="head-actions"><button class="btn" id="connection" type="button"><span class="dot" id="connection-dot"></span><span id="connection-label">Conectar meu WhatsApp</span></button><button class="btn primary" id="new-conversation" type="button"><svg><use href="#plus"/></svg> Nova conversa</button></div>
   <div class="board" id="board">
-   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><h2>Conversas</h2><div class="queue-tabs" role="group" aria-label="Visões de atendimento"><button type="button" class="queue-tab urgent" data-queue="reply" aria-pressed="true">● Precisam de resposta<small id="reply-count">—</small></button><button type="button" class="queue-tab" data-queue="mine" aria-pressed="false">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">Anúncios com a IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todas<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list-wrap"><div class="list" id="list"></div><div class="list-jump" id="list-jump" hidden><button type="button" id="jump-top" title="Ir para as conversas mais novas" aria-label="Ir para as conversas mais novas">↑</button><button type="button" id="jump-bottom" title="Ir para as conversas mais antigas" aria-label="Ir para as conversas mais antigas">↓</button></div></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
+   <section class="inbox" aria-label="Lista de conversas"><div class="inbox-head"><div class="queue-tabs" role="group" aria-label="Filas de atendimento"><button type="button" class="queue-tab" data-queue="mine" aria-pressed="true">Minhas<small id="mine-count">—</small></button><button type="button" class="queue-tab" data-queue="billing" aria-pressed="false">Cobrança<small id="billing-count">—</small></button><button type="button" class="queue-tab" data-queue="ai" aria-pressed="false">IA<small id="ai-count">—</small></button><button type="button" class="queue-tab" data-queue="all" aria-pressed="false">Todos<small id="all-count">0</small></button></div><p class="queue-note" id="queue-note"></p><label class="search"><svg><use href="#search"/></svg><span class="sr">Buscar conversa</span><input id="search-input" type="search" placeholder="Buscar nome ou telefone"></label></div><div class="list-wrap"><div class="list" id="list"></div><div class="list-jump" id="list-jump" hidden><button type="button" id="jump-top" title="Ir para as conversas mais novas" aria-label="Ir para as conversas mais novas">↑</button><button type="button" id="jump-bottom" title="Ir para as conversas mais antigas" aria-label="Ir para as conversas mais antigas">↓</button></div></div><div class="inbox-foot"><svg><use href="#flask"/></svg> Evolution · Piloto administrativo</div></section>
    <section class="conversation" aria-label="Conversa ativa" id="conversation"></section>
    <aside class="details" aria-labelledby="details-title" id="details" hidden></aside>
   </div>
@@ -364,7 +358,7 @@ function clearChat() {
  detailsOpen=!compact.matches;
  $('board').classList.remove('active-thread');
 }
-let activeQueue='reply';
+let activeQueue='mine';
 const LIST_PAGE=10;let listLimit=LIST_PAGE,listHasMore=false,listLoadingMore=false,listLastJid='';
 function resetListLimit(){listLimit=LIST_PAGE;listLastJid='';const l=$('list');if(l)l.scrollTop=0;}
 let recentByChat={},refreshAgain=false;
@@ -407,13 +401,10 @@ function renderList() {
  const mine=threads.filter(p=>p.mine===true).sort((a,b)=>Math.max(b.at||0,b.assignedAt||0)-Math.max(a.at||0,a.assignedAt||0));
  const billing=threads.filter(p=>p.channel!=='meta'&&p.cycleStatus!=='human');
  const ai=threads.filter(p=>p.channel==='meta'&&p.cycleStatus!=='human');
- // Precisam de resposta: a última mensagem é do cliente, a IA não está cuidando e a conversa é minha ou está sem responsável. Mais antiga no topo.
- const reply=threads.filter(p=>p.direction==='in'&&!(p.cycleStatus==='ai'&&!p.aiFinished)&&(p.mine===true||p.cycleStatus!=='human')).sort((a,b)=>(a.at||0)-(b.at||0));
- const queueThreads=activeQueue==='all'?threads:activeQueue==='reply'?reply:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
+ const queueThreads=activeQueue==='all'?threads:activeQueue==='mine'?mine:activeQueue==='billing'?billing:ai;
  const countMarkup=list=>{const w=list.filter(isWaiting).length;return String(list.length)+(w?' <span class="wait-count" title="'+w+' aguardando atendente" aria-label="'+w+' aguardando atendente">'+w+'</span>':'');};
  $('billing-count').innerHTML=loading()||loadError()?'—':countMarkup(billing);
  $('mine-count').textContent=loading()||loadError()?'—':String(mine.length);
- $('reply-count').textContent=loading()||loadError()?'—':String(reply.length);$('reply-count').classList.toggle('has',!loading()&&!loadError()&&reply.length>0);
  $('ai-count').innerHTML=loading()||loadError()?'—':countMarkup(ai);
  $('all-count').textContent=String(threads.length);
  $('queue-note').textContent='';
@@ -431,7 +422,7 @@ function renderList() {
  const listFooter=matches.length?(listHasMore?'<div class="list-more" role="status"><span class="sync-spinner" aria-hidden="true"></span>Carregando...</div>':'')+'<div class="list-count">Mostrando '+shown.length+' de '+matches.length+' conversa'+(matches.length===1?'':'s')+'</div>':'';
  const listMarkup=shown.map(person=>
   `<button class="thread" type="button" data-jid="${escapeHtml(person.jid)}" aria-pressed="${person.jid===selected?.jid}">${listAvatar(person)}<span class="thread-body"><strong>${escapeHtml(nameFor(person))}</strong><p>${previewMarkup(person)}</p><span class="thread-meta">${labelDots(person)}<span class="who-line" title="${escapeHtml(ownerLabel(person)+' · '+connectionLabel(person))}">${escapeHtml(shortOwnerLabel(person)+' · '+connectionLabel(person))}</span></span></span><span class="thread-time"><span title="${escapeHtml(day(person.at)+' '+time(person.at))}">${listTime(person.at)}</span>${waitPill(person)}${person.unreadCount>0?'<span class="unread-badge" aria-label="'+Number(person.unreadCount)+' mensagens não lidas">'+(person.unreadCount>99?'99+':Number(person.unreadCount))+'</span>':''}</span></button>`
- ).join('')||`<div class="empty"><strong>${activeQueue==='reply'?'Ninguém esperando resposta':activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='reply'?'Quando um cliente escrever e ninguém tiver respondido, a conversa aparece aqui.':activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
+ ).join('')||`<div class="empty"><strong>${activeQueue==='billing'?'Nenhuma conversa de cobrança':activeQueue==='ai'?'Nenhuma conversa de anúncio':connected()?'Nenhuma conversa':'WhatsApp desconectado'}</strong>${activeQueue==='ai'?'As novas mensagens recebem atendimento do agente vinculado ao número.':connected()?'As conversas aparecem conforme o WhatsApp sincroniza.':'Aguardando conexão centralizada.'}</div>`;
  placeListMarkup(listEl,listMarkup+listFooter);
  maybeLoadMore();
 }
