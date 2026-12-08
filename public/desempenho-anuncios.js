@@ -71,6 +71,15 @@
   const {error}=await db.rpc('meta_price_rates_save',{p_rates:payload});$('save-rates').disabled=false;
   if(error){$('rates-status').textContent='Não foi possível salvar.';return;}
   delete $('rates').dataset.dirty;$('rates-status').textContent='Preços salvos.';await load();};
+ $('meta-costs').onclick=async()=>{const out=$('meta-costs-result'),btn=$('meta-costs');btn.disabled=true;out.replaceChildren(elem('p','Consultando a Meta…'));
+  try{const {data:{session}}=await db.auth.getSession();if(!session?.access_token)throw Error('Entre novamente no CONTACT.');
+   const r=await fetch('/api/evolution/health',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'meta_costs'})});
+   const data=await r.json().catch(()=>({}));if(!r.ok||!data.ok)throw Error(data.error||'Não foi possível fazer o teste.');
+   out.replaceChildren();if(!data.results.length)out.append(elem('p','Nenhum número oficial cadastrado.'));
+   for(const t of data.results){const box=elem('div',null,'ads-test-row '+(t.ok?'ok':'fail'));box.append(elem('strong',t.channel+' · '+t.attempt),elem('span',t.ok?('Funcionou: '+t.points+' registros de custo.'):('Não funcionou (HTTP '+t.status+')'+(t.error?': '+t.error:''))));
+    for(const p of t.sample||[])box.append(elem('small',[p.start?new Date(p.start*1000).toLocaleDateString('pt-BR'):'',category[String(p.category||'').toLowerCase()]||p.category||'',p.type||'',number(p.volume)+' msgs','custo '+p.cost].filter(Boolean).join(' · ')));
+    if(t.ok&&!t.points&&t.keys?.length)box.append(elem('small','Campos retornados: '+t.keys.join(', ')));out.append(box);}
+  }catch(e){out.replaceChildren(elem('p',e.message||'Falha no teste.'));}finally{btn.disabled=false;}};
  async function load(){if(busy)return;busy=true;$('refresh').disabled=true;$('credit-message').textContent='';
   try{
    const {data,error}=await db.rpc('ads_performance_report',{p_from:startDay(),p_channel:$('channel').value||null});if(error)throw error;
