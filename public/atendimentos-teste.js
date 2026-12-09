@@ -79,7 +79,6 @@
           return;
         }
         if(action==='newSale'){
-          if(metaCycles.has(payload?.cycleId))throw Error(META_BLOCK);
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:null});
           if(error||!value?.editable)throw Error('Assuma o atendimento para cadastrar uma venda.');
           const fields=['name','cpf','mother','birth','phone','phone2','email','cep','address','number','district','city','state'];
@@ -98,7 +97,6 @@
         }
         if(action==='details'||action==='saveDetails'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f-]{36}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
-          if(metaCycles.has(payload.cycleId))throw Error(META_BLOCK);
           const {data:value,error}=await window.supabaseClient.rpc('contact_attendance_details',{p_id:payload.cycleId,p_data:action==='saveDetails'?payload.data:null});
           if(error)throw Error('Não foi possível acessar ou salvar a ficha.');
           if(!signedOut)reply({value});
