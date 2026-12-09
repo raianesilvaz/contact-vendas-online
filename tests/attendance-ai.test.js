@@ -274,3 +274,15 @@ test('explicit human request during registration remains allowed even if model i
 test('saying already has a CPF is not an existing-customer support request',async()=>{
  const result=await generateAttendanceReply({...job,messages:[...partialRegistration,{direction:'in',body:'Já tenho CPF'}]},env,async()=>modelResponse({action:'transfer',reason:'suporte',message:'Transferindo',summary:'CPF'}));assert.equal(result.action,'reply');
 });
+
+test('retomada usa o classificador cadastrado no agente de vendas', async () => {
+  const {followupClassifierPrompt} = await import('../worker/attendance-ai.js');
+  const custom = 'Classifique em INTERESTED, DECLINED, NEUTRAL ou CONVERTED. Recusa por PREÇO é DECLINED.';
+  const vendas = followupClassifierPrompt({category: 'Vendas', followClassifierPrompt: custom});
+  assert.ok(vendas.startsWith(custom));
+  assert.match(vendas, /action reply para INTERESTED ou NEUTRAL/);
+  assert.match(vendas, /action complete para DECLINED ou CONVERTED/);
+  const padrao = followupClassifierPrompt({category: 'Vendas', followClassifierPrompt: 'Texto de como escrever a retomada'});
+  assert.match(padrao, /^Classifique a conversa para reengajamento/);
+  assert.equal(followupClassifierPrompt({category: 'Cobrança', followClassifierPrompt: custom}), padrao);
+});
