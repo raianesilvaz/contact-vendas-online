@@ -214,7 +214,7 @@
 .who-line{font-size:11px;color:#5a6676;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .thread-time{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .wait-pill{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 6px;white-space:nowrap}
-.wait-pill.client{background:#fde7e7;color:#a12626}.wait-pill.us{background:#eef1f4;color:#5a6676;font-weight:600}.wait-pill.ai{background:#ece9fb;color:#5b47c9}
+.wait-pill.client{background:#fde7e7;color:#a12626}.wait-pill.us{background:#eef1f4;color:#5a6676;font-weight:600}.wait-pill.ai{background:#ece9fb;color:#5b47c9}.wait-pill.handoff{background:#fff1dc;color:#a05a00}
 .unread-badge{background:var(--teal);color:#fff;border-radius:999px;min-width:19px;height:19px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
 .doc-card{display:flex;align-items:center;gap:10px;background:#ffffffb3;border:1px solid #c9e2db;border-radius:8px;padding:8px 10px;margin:2px 0 4px;min-width:200px;max-width:320px}
 .doc-card .ic{width:30px;height:36px;color:#fff;border-radius:4px;display:grid;place-items:center;font-size:9px;font-weight:800;flex:0 0 30px}
@@ -451,7 +451,7 @@ function ticksMarkup(m){const st=String(m.status||'').toLowerCase();if(/fail|err
 function channelCode(p){const l=connectionLabel(p),n=(l.match(/\d+/)||[''])[0].slice(0,2);return ((p.channel==='meta'?'A':(l.match(/[A-Za-zÀ-ú]/)||['W'])[0].toUpperCase())+n).slice(0,3);}
 function listAvatar(p){return `<span class="avatar" aria-hidden="true">${p?.name?.trim()?escapeHtml(initials(nameFor(p))):icon('person')}<i class="ch${p.channel==='meta'?' meta':''}">${escapeHtml(channelCode(p))}</i></span>`;}
 function labelDots(p){return (p.labels||[]).map(l=>{const c=/^#[0-9a-f]{6}$/i.test(l.color)?l.color:'#087d82';return '<span class="label-dot" style="background:'+c+'" title="'+escapeHtml(l.name)+'" aria-label="Etiqueta '+escapeHtml(l.name)+'"></span>';}).join('');}
-function waitPill(p){if(p.cycleStatus==='ai'&&!p.aiFinished)return '<span class="wait-pill ai" title="A IA está conduzindo esta conversa">IA</span>';const w=waitInfo(p);if(!w)return '';return w.client?'<span class="wait-pill client" data-wait-at="'+Number(p.at)+'" data-wait-short="1" title="O cliente está esperando resposta">'+escapeHtml(ageInfo(Number(p.at)).label)+'</span>':'<span class="wait-pill us" title="A última mensagem é nossa">aguardando cliente</span>';}
+function waitPill(p){if(p.cycleStatus==='ai'&&!p.aiFinished)return '<span class="wait-pill ai" title="A IA está conduzindo esta conversa">IA</span>';if(p.cycleStatus==='ai'&&p.aiFinished)return '<span class="wait-pill handoff" title="A IA passou a conversa para a equipe">aguardando atendente</span>';const w=waitInfo(p);if(!w)return '';return w.client?'<span class="wait-pill client" data-wait-at="'+Number(p.at)+'" data-wait-short="1" title="O cliente está esperando resposta">'+escapeHtml(ageInfo(Number(p.at)).label)+'</span>':'<span class="wait-pill us" title="A última mensagem é nossa">aguardando cliente</span>';}
 function dayLabel(at){const d=day(at);if(d===day(Date.now()))return 'Hoje';if(d===day(Date.now()-864e5))return 'Ontem';return d;}
 function docMarkup(body){const name=String(body||'').replace(/^\[Documento\]\s*/,'').trim()||'Documento';const ext=((name.match(/\.([a-z0-9]{2,4})$/i)||[])[1]||'doc').toUpperCase();const color=ext==='PDF'?'#e8584a':/^XLS|CSV/.test(ext)?'#2f855a':/^DOC/.test(ext)?'#2b6cb0':'#718096';return '<div class="doc-card"><span class="ic" style="background:'+color+'">'+escapeHtml(ext)+'</span><span><b>'+escapeHtml(name)+'</b><small>Documento</small></span></div>';}
 function updateAges(){document.querySelectorAll('[data-wait-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.waitAt));if(a)el.textContent=el.dataset.waitShort?a.label:(el.dataset.waitClient==='1'?'● Cliente aguarda ':'Aguardando cliente · ')+a.label;});document.querySelectorAll('[data-opened-at]').forEach(el=>{const a=ageInfo(Number(el.dataset.openedAt));if(a){el.textContent='◷ '+a.label;el.className='channel-tag age-tag '+a.tone;}});}
@@ -516,7 +516,10 @@ function renderMessages() {
  let lastDay='';
  // Se o banco já trouxe a mensagem que ainda está "enviando", não mostra as duas.
  const pend=((selected?.cycleId&&pendingOut.get(selected.cycleId))||[]).filter(p=>p.state==='failed'||p.media||!messages.some(m=>sameSent(m,{body:p.body,at:p.at})));
- const full=[...messages,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
+ // Número oficial: o resumo que a IA gerou ao passar para a equipe aparece na conversa como nota interna, no ponto da passagem.
+ const hand=selected?.channel==='meta'&&selected.handoff&&selected.handoff.summary?selected.handoff:null,handAt=hand?(Date.parse(hand.at)||Number(hand.at)||0):0;
+ const withHand=hand&&!messages.some(m=>m.id==='handoff-note')?[...messages.filter(m=>Number(m.at)<=handAt),{id:'handoff-note',direction:'internal',author:'IA · '+({pedido_para_analise_de_credito:'Pedido para análise de crédito',atendimento_humano:'Cliente pediu atendente',cliente_achou_caro:'Cliente achou caro'}[hand.reason]||'Passou para a equipe'),body:String(hand.summary),at:handAt||Date.now()},...messages.filter(m=>!(Number(m.at)<=handAt))]:messages;
+ const full=[...withHand,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
  // Mostra as mais recentes; ao rolar até o topo carrega as anteriores (sem pular a posição).
  const histKey=selected?.cycleId||selected?.jid||'';if(msgWindow.key!==histKey){msgWindow.key=histKey;msgWindow.limit=MSG_PAGE;}
  const hiddenCount=Math.max(0,full.length-msgWindow.limit);const all=hiddenCount?full.slice(-msgWindow.limit):full;

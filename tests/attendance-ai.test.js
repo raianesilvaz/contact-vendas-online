@@ -320,3 +320,19 @@ test('cliente achou caro e não quis seguir: passa para a equipe mesmo com a lis
   assert.equal(out.action, 'transfer');
   assert.equal(out.reason, 'cliente_achou_caro');
 });
+
+test('pedido completo usa a cidade do CEP quando a IA deixa a cidade vazia', async () => {
+  const keys = ['name','cpf','birth','mother','email','phone','phone2','cep','city','address','number','district','state','plan','due','autoDebit'];
+  const filled = {name:'Raiane Silva',cpf:'52998224725',birth:'22/09/1995',mother:'Hilda Bernardo',email:'r@x.com',phone:'',phone2:'18996381712',cep:'16201193',city:'',address:'',number:'240',district:'',state:'',plan:'Internet R$99,90',due:'05',autoDebit:'Não'};
+  const messages = [{direction:'in',body:'16201193'},{direction:'in',body:'240'},{direction:'out',body:'✨Para fazer a sua análise de crédito vou precisar desses dados:✨\n\nNOME COMPLETO:'},
+    {direction:'in',body:'Raiane Silva\n22/09/1995\n52998224725\nHilda Bernardo\nr@x.com'},{direction:'in',body:'18996381712'}];
+  const fetchApi = async url => {
+    if (url.includes('viacep')) return Response.json({logradouro:'Rua Paschoal Palhota', bairro:'Recanto Verde', localidade:'Birigui', uf:'SP'});
+    if (url.includes('openai.com')) return Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'c1',
+      arguments:JSON.stringify({reason:'pedido_para_analise_de_credito',summary:'Pedido',message:'ok',details:Object.fromEntries(keys.map(k=>[k,filled[k]]))})}]});
+    throw Error('Unexpected URL ' + url);
+  };
+  const out = await generateAttendanceReply({...job, agent:{...job.agent, tools:['Consultar CEP','Validar CPF']}, messages}, env, fetchApi);
+  assert.equal(out.action, 'transfer');
+  assert.match(out.summary, /Birigui/);
+});
