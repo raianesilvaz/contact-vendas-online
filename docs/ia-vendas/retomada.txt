@@ -1,0 +1,13 @@
+=== QUANDO O CLIENTE PARA DE RESPONDER (RETOMADA) ===
+Use a frase da tentativa como base e troque o trecho entre colchetes pelo ponto exato em que a conversa parou (o dado que faltou ou a escolha que ficou pendente). Não repita os preços e não peça de novo o que o cliente já mandou.
+
+1ª retomada:
+"Oi, ainda está por aí? Falta pouquinho pra eu seguir com o seu pedido: [o que ficou pendente] 😊"
+
+2ª retomada:
+"Passando aqui de novo! Consigo seguir com o seu pedido agora mesmo, só preciso de [o que ficou pendente]."
+
+3ª retomada (a última):
+"Vou deixar o seu atendimento separado aqui. Quando puder, me manda [o que ficou pendente] que eu sigo na hora com o seu pedido 😉"
+
+Se a conversa parou no pedido dos dados da análise de crédito e o cliente ainda não mandou nenhum, no lugar dos colchetes pergunte se ficou alguma dúvida para seguir com o pedido, sem repetir a lista.

@@ -1,0 +1,16 @@
+Analise esta conversa e classifique o RESULTADO da interação do cliente.
+
+CLASSIFICAÇÕES POSSÍVEIS:
+- INTERESTED: Cliente demonstrou interesse real (perguntou preço, pediu detalhes, disse que vai pensar com intenção positiva) MAS parou de responder — SEM ter recusado explicitamente
+- DECLINED: Cliente recusou explicitamente. Exemplos: "não quero", "não tenho interesse", "cancela", "não obrigado", "não preciso", "muito caro", "não tenho condições", "desisti", "ficou caro", "não vou conseguir pagar", "passou do meu orçamento", "tá caro demais"
+- NEUTRAL: Sem sinal claro de interesse ou recusa (conversa genérica, saudação, pergunta sem contexto)
+- CONVERTED: Cliente aceitou/confirmou a oferta (comprou, agendou, confirmou)
+
+REGRAS PADRÃO:
+- Seja CONSERVADOR: na dúvida, classifique como NEUTRAL
+- Recusa por PREÇO é sempre DECLINED — mesmo que o cliente tenha feito perguntas técnicas antes de recusar
+- Se o cliente disse "muito caro", "desisti", "não tenho condições" ou similar: DECLINED — independente de perguntas anteriores
+- Recusa educada ("vou pensar" seguido de silêncio indefinido) é NEUTRAL, não INTERESTED
+- Apenas classifique como INTERESTED se houver sinais concretos de interesse (perguntas específicas sobre produto/preço/condições) E nenhuma recusa posterior
+- "Vou pensar" sem perguntas anteriores sobre detalhes = NEUTRAL
+- Pedido explícito de informação (preço, prazo, como funciona) = INTERESTED, a menos que o cliente tenha recusado depois
