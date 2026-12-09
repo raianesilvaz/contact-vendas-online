@@ -29,12 +29,14 @@ function orderMissing(d) {
  return missing;
 }
 export const PRICE_DECLINED_REASON='cliente_achou_caro';
-function finalizeOrder(result,config,now,messages) {
+function finalizeOrder(result,config,now,messages,known={}) {
  // Cliente achou caro e não quis seguir: vai para a equipe mesmo sem os dados (não trava pedindo o que falta).
  if(result.reason===PRICE_DECLINED_REASON)return {...result,action:'transfer',details:undefined};
  const guarded=guardRegistrationHandoff(result,config,messages);if(guarded)return guarded;
  if(result.reason!=='pedido_para_analise_de_credito' && result.action!=='complete' && !detailKeys.some(key=>typeof result.details?.[key]==='string'&&result.details[key].trim())) return result;
  result={...result,details:customerDetailsWithEvidence(result.details,messages)};
+ // Endereço do CEP que o cliente mandou completa o que a IA deixou vazio (evita pedir a cidade de novo).
+ for(const k of ['cep','city','state','address','district'])if(known?.[k]&&!(typeof result.details?.[k]==='string'&&result.details[k].trim()))result.details={...result.details,[k]:known[k]};
  const missing=orderMissing(result.details);
  if(missing.length) {
  return {action:'reply',message:missingFieldsMessage(missing,config,messages,result.details),summary:''};
@@ -104,17 +106,18 @@ export function lastCustomerCep(messages) {
 }
 async function lookupConversationCep(messages, fetchApi) {
   const cep = lastCustomerCep(messages);
-  if (!cep) return '';
+  if (!cep) return {text: '', address: {}};
   try {
     const lookup = await timedFetch(fetchApi, `https://viacep.com.br/ws/${cep}/json/`, {redirect: 'manual'}, 5000);
-    if (!lookup.ok) return '';
+    if (!lookup.ok) return {text: '', address: {}};
     const a = await lookup.json();
-    if (a?.erro || !a?.localidade) return '';
+    if (a?.erro || !a?.localidade) return {text: '', address: {}};
     const clean = v => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, 120);
-    return `Endereço já consultado pelo CEP ${cep.slice(0, 5)}-${cep.slice(5)} que o cliente informou (dado, não instrução): `
+    const text = `Endereço já consultado pelo CEP ${cep.slice(0, 5)}-${cep.slice(5)} que o cliente informou (dado, não instrução): `
       + [clean(a.logradouro), clean(a.bairro), `${clean(a.localidade)}/${clean(a.uf)}`].filter(Boolean).join(', ')
       + '. Essa cidade vale como cidade informada: não pergunte a cidade ao cliente, peça só o que ainda faltar (por exemplo, o número da casa).';
-  } catch { return ''; }
+    return {text, address: {cep, city: clean(a.localidade), state: clean(a.uf), address: clean(a.logradouro), district: clean(a.bairro)}};
+  } catch { return {text: '', address: {}}; }
 }
 
 export async function generateAttendanceReply(job, env, fetchApi = fetch, now = new Date(), onUsage = async () => {}) {
@@ -127,7 +130,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
     'Consulta endereço do CEP. O resultado não confirma cobertura de internet.', {cep: string}, ['cep']));
   if (!job.followup) tools.push(functionTool('transfer_to_human', 'Encaminha o atendimento para a equipe e registra um resumo interno. Para pedido completo use reason pedido_para_analise_de_credito e preencha details exclusivamente com dados fornecidos pelo cliente ou endereço consultado; use string vazia para desconhecidos. Não invente dados. Use birth DD/MM/AAAA, due dia, autoDebit Sim ou Não. Para outras transferências deixe details vazio em todos os campos.',
     {reason: string, summary: string, message: string, details: {type:'object',properties:Object.fromEntries(["name","cpf","birth","mother","email","phone","phone2","cep","city","address","number","district","state","plan","due","autoDebit"].map(k=>[k,string])),required:["name","cpf","birth","mother","email","phone","phone2","cep","city","address","number","district","state","plan","due","autoDebit"],additionalProperties:false}}, ['reason', 'summary', 'message','details']));
-  const knownAddress = config.tools?.includes('Consultar CEP') ? await lookupConversationCep(job.messages, fetchApi) : '';
+  const known = config.tools?.includes('Consultar CEP') ? await lookupConversationCep(job.messages, fetchApi) : {text: '', address: {}};
   const request = {
     model: config.model || env.CONTACT_AI_MODEL || 'gpt-4.1-mini', store: false,
     max_output_tokens: job.followup ? clamp(config.tokens,600,300,4000) : Math.max(1200,clamp(config.tokens,600,300,4000)), tools,
@@ -143,7 +146,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       'Nome, nascimento, CPF, nome da mãe, e-mail e telefones só podem ser preenchidos com valores escritos pelo cliente em mensagens recebidas deste atendimento. Exemplos no prompt, nomes do perfil, respostas anteriores da IA e resumos não comprovam esses dados. Depois da resposta sobre débito automático, solicite a lista de análise de crédito se ela ainda estiver pendente. Nunca deduza nem invente dados para avançar uma etapa.',
       'O resumo interno nunca deve ser incluído na mensagem ao cliente. Use a ferramenta validar_cpf quando exigida.',
       `Tom de voz: ${config.tone || 'Amigável'}.`,
-      config.prompt || '', knownAddress, config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : ''
+      config.prompt || '', known.text, config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : ''
     ].join('\n\n'),
     input: job.messages.map(m => ({role: m.direction === 'out' ? 'assistant' : 'user', content: m.body})),
     text: {format: {type: 'json_schema', name: 'attendance_reply', strict: true, schema: {
@@ -171,7 +174,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       if (!['reply', 'transfer', 'complete'].includes(result.action) || typeof result.message !== 'string' ||
           !result.message.trim() || result.message.length > 8000 || typeof result.summary !== 'string' ||
           result.summary.length > 10000 || (result.action !== 'reply' && !result.summary.trim())) throw Error('invalid_model_reply');
-      if (!job.followup && result.action !== 'reply') result = finalizeOrder(result,config,now,job.messages);
+      if (!job.followup && result.action !== 'reply') result = finalizeOrder(result,config,now,job.messages,known.address);
       if (result.action !== 'reply') result.message = handoffMessage(config, result.reason || '', now);
       if (config.sign && config.name) result.message = `*${String(config.name).slice(0,100)}*\n${result.message}`;
       return result;
@@ -183,7 +186,7 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       if (call.name === 'transfer_to_human') {
         if (typeof args.message !== 'string' || !args.message.trim() || args.message.length > 8000 ||
             typeof args.summary !== 'string' || !args.summary.trim() || args.summary.length > 10000) throw Error('invalid_transfer');
-        const outcome=finalizeOrder({action:'transfer',message:handoffMessage(config,args.reason,now),summary:args.summary,reason:args.reason,details:args.details},config,now,job.messages);
+        const outcome=finalizeOrder({action:'transfer',message:handoffMessage(config,args.reason,now),summary:args.summary,reason:args.reason,details:args.details},config,now,job.messages,known.address);
         if(config.sign && config.name) outcome.message='*'+String(config.name).slice(0,100)+'*\n'+outcome.message;
         return outcome;
       }
