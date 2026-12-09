@@ -345,7 +345,8 @@ async function deliver(item){
   const sent={...raw,at,jid:isMetaItem?(item.person.jid||raw.jid):raw.jid,authorKind:raw.authorKind||'human',author:raw.author||'Você'};
   pendingOut.set(item.cycleId,(pendingOut.get(item.cycleId)||[]).filter(p=>p!==item));
   keepSent(item.cycleId,sent);
-  if(selected?.cycleId===item.cycleId){selected={...selected,jid:sent.jid};messages=messages.filter(m=>m.id!==sent.id);messages.push(sent);recentByChat[sent.jid]=messages;}
+  if(selected?.cycleId===item.cycleId){selected={...selected,jid:sent.jid};// Se a atualização já trouxe a mensagem do banco (outro id), não adiciona de novo.
+   if(!messages.some(m=>sameSent(m,sent)))messages=[...messages,sent];recentByChat[sent.jid]=messages;}
   const base=threads.find(t=>t.cycleId===item.cycleId)||item.person;
   threads=[{...base,jid:sent.jid,body:sent.body,at:sent.at},...threads.filter(t=>t.cycleId!==item.cycleId)];
   renderList();
@@ -513,7 +514,8 @@ function renderMessages() {
  const log=$('messages');if(!log)return;
  const nearBottom=log.scrollHeight-log.scrollTop-log.clientHeight<45;
  let lastDay='';
- const pend=(selected?.cycleId&&pendingOut.get(selected.cycleId))||[];
+ // Se o banco já trouxe a mensagem que ainda está "enviando", não mostra as duas.
+ const pend=((selected?.cycleId&&pendingOut.get(selected.cycleId))||[]).filter(p=>p.state==='failed'||p.media||!messages.some(m=>sameSent(m,{body:p.body,at:p.at})));
  const full=[...messages,...pend.map(p=>({id:'pending-'+p.key,body:p.label,direction:'out',at:p.at,mediaType:'pending',pending:p}))];
  // Mostra as mais recentes; ao rolar até o topo carrega as anteriores (sem pular a posição).
  const histKey=selected?.cycleId||selected?.jid||'';if(msgWindow.key!==histKey){msgWindow.key=histKey;msgWindow.limit=MSG_PAGE;}
