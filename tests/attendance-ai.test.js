@@ -307,3 +307,16 @@ test('CEP mandado antes vira endereço conhecido em toda resposta (não pergunta
   await generateAttendanceReply({...job, messages:[{direction:'in',body:'16201193'}]}, env, async (url, o) => { semFerramenta.push(url); return modelResponse(answer); });
   assert.ok(!semFerramenta.some(u => u.includes('viacep')));
 });
+
+test('cliente achou caro e não quis seguir: passa para a equipe mesmo com a lista de dados pendente', async () => {
+  const messages = [{direction:'in',body:'16201193'},{direction:'out',body:'✨Para fazer a sua análise de crédito vou precisar desses dados:✨\n\nNOME COMPLETO:\nData de nascimento:\nCPF:'},{direction:'in',body:'tá caro, não quero'}];
+  const fetchApi = async url => {
+    if (url.includes('viacep')) return Response.json({erro:true});
+    if (url.includes('openai.com')) return Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'c1',
+      arguments:JSON.stringify({reason:'cliente_achou_caro',summary:'Cliente achou caro e não quis seguir — verificar condição',message:'Vou chamar um atendente',details:Object.fromEntries(['name','cpf','birth','mother','email','phone','phone2','cep','city','address','number','district','state','plan','due','autoDebit'].map(k=>[k,k==='cep'?'16201193':'']))})}]});
+    throw Error('Unexpected URL ' + url);
+  };
+  const out = await generateAttendanceReply({...job, messages}, env, fetchApi);
+  assert.equal(out.action, 'transfer');
+  assert.equal(out.reason, 'cliente_achou_caro');
+});

@@ -28,7 +28,10 @@ function orderMissing(d) {
  if(!validCpf(String(d?.cpf||''))) missing.push('CPF válido');
  return missing;
 }
+export const PRICE_DECLINED_REASON='cliente_achou_caro';
 function finalizeOrder(result,config,now,messages) {
+ // Cliente achou caro e não quis seguir: vai para a equipe mesmo sem os dados (não trava pedindo o que falta).
+ if(result.reason===PRICE_DECLINED_REASON)return {...result,action:'transfer',details:undefined};
  const guarded=guardRegistrationHandoff(result,config,messages);if(guarded)return guarded;
  if(result.reason!=='pedido_para_analise_de_credito' && result.action!=='complete' && !detailKeys.some(key=>typeof result.details?.[key]==='string'&&result.details[key].trim())) return result;
  result={...result,details:customerDetailsWithEvidence(result.details,messages)};
