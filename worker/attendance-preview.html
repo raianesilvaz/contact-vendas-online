@@ -149,6 +149,15 @@
 .summary-grid>div{min-width:0}.summary-grid .summary-wide{grid-column:1/-1}
 .summary-grid dt{font-size:10px;line-height:1.4;color:#7c6a45;margin:0 0 3px}
 .summary-grid dd{font-size:12px;line-height:1.5;font-weight:600;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.handoff-note{padding:9px 12px!important;gap:6px}
+.hn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
+.hn-head span{flex:none;font-size:10px;font-weight:700;color:#70571f;background:#f1e6c9;border-radius:999px;padding:2px 8px}
+.hn-chips{display:flex;flex-wrap:wrap;gap:5px}.hn-chips span{font-size:11.5px;font-weight:600;background:#fffdf5;border:1px solid #ead294;border-radius:6px;padding:2px 7px}
+.hn-who{font-size:12px;color:#6b5a33}
+.handoff-note details summary{cursor:pointer;font-size:11.5px;font-weight:700;color:#8a6d00;list-style:none}.handoff-note details summary::-webkit-details-marker{display:none}
+.handoff-note details summary::before{content:'▸ '}.handoff-note details[open] summary::before{content:'▾ '}
+.handoff-note details .summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px;margin-top:6px}.handoff-note details .summary-grid dd{font-size:11.5px}
+.handoff-note>small{margin-top:2px!important;padding-top:5px!important}
 .internal-note>small{margin-top:10px;padding-top:8px;border-top:1px solid #eadfbf;color:#7c6a45}
 @media(max-width:610px){.bubble.internal-note{width:94%;max-width:94%;padding:12px}.summary-grid{grid-template-columns:minmax(0,1fr);gap:10px}.summary-heading h3{font-size:12px}}
 .pop.finish-modal{padding:0;width:min(470px,calc(100% - 28px));border-radius:18px;background:#fff;overflow:hidden}.finish-heading{display:flex;align-items:center;gap:13px;padding:24px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#effaf8,#fff)}.finish-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#dff3ef;color:var(--teal-dark);font-size:22px;flex:none}.finish-heading .eyebrow{margin:0 0 5px}.finish-heading h2{font-size:19px}.finish-modal form{gap:0}.finish-body{padding:20px 24px}.finish-body>p{margin:0 0 18px}.finish-label{font-size:12px;font-weight:700;margin:0 0 10px}.finish-choices{display:grid;gap:8px;max-height:240px;overflow:auto;padding:2px}.finish-choice{display:flex!important;align-items:center;gap:10px!important;border:1px solid var(--line);border-radius:11px;padding:12px;background:#fafcfc;cursor:pointer;transition:background .15s,border-color .15s}.finish-choice:hover{border-color:#9bcfc6;background:#f0faf7}.finish-choice:has(input:checked){border-color:var(--teal);background:#e8f7f3;color:var(--teal-dark)}.finish-choice input{width:16px!important;height:16px;margin:0;accent-color:var(--teal);flex:none}.finish-choice span{overflow-wrap:anywhere}.finish-modal #finish-status{margin:10px 0 0}.finish-footer{padding:16px 24px;border-top:1px solid var(--line);background:#f8fbfa;display:flex;justify-content:flex-end;gap:8px}.finish-footer .btn{min-height:40px;padding:10px 16px}@media(max-width:480px){.finish-heading{padding:20px}.finish-body{padding:18px 20px}.finish-footer{padding:14px 20px;flex-wrap:wrap}}
@@ -509,6 +518,19 @@ function summaryMarkup(body) {
  if(fields.length<2||fields.some(field=>!field))return '<p>'+escapeHtml(text)+'</p>';
  return '<dl class="summary-grid">'+fields.map(([,label,value])=>'<div'+(/^(plano|endereço|observações)/i.test(label)?' class="summary-wide"':'')+'><dt>'+escapeHtml(label)+'</dt><dd>'+escapeHtml(value)+'</dd></div>').join('')+'</dl>';
 }
+// Resumo do pedido (passagem da IA) compacto: as informações principais numa linha e o resto ao clicar.
+function handoffNoteMarkup(message,header){
+ const lines=String(message.body||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+ const map=new Map(lines.map(l=>/^([^:]{1,50}):\s*(.*)$/.exec(l)).filter(Boolean).map(([,k,v])=>[k.toLowerCase(),v.trim()]));
+ const get=(...keys)=>keys.map(k=>map.get(k)).find(v=>v)||'';
+ const plan=get('plano').replace(/^internet residencial:\s*/i,'').replace(/premium\s*/i,'');
+ const city=[get('cidade'),get('estado')].filter(Boolean).join('/');
+ const due=get('vencimento'),debit=get('débito automático','debito automatico');
+ const chips=[plan,due&&'Venc. '+due,debit&&'Débito: '+debit,city].filter(Boolean);
+ const who=[get('nome completo','nome'),get('cpf')&&'CPF '+get('cpf')].filter(Boolean).join(' · ');
+ const title=escapeHtml(String(message.author||'IA').replace(/^IA · /,''));
+ return `${header}<div class="bubble internal-note handoff-note"><div class="hn-head"><b>📋 ${title}</b><span>Resumo da IA · Interno</span></div>${chips.length?'<div class="hn-chips">'+chips.map(c=>'<span>'+escapeHtml(c)+'</span>').join('')+'</div>':''}${who?'<div class="hn-who">'+escapeHtml(who)+'</div>':''}<details><summary>Ver dados completos</summary>${summaryMarkup(message.body)}</details><small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
+}
 const MSG_PAGE=40;const msgWindow={key:'',limit:MSG_PAGE,restore:false,busy:false};
 function renderMessages() {
  const log=$('messages');if(!log)return;
@@ -527,6 +549,7 @@ function renderMessages() {
   const label=message.at?dayLabel(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
+  if(message.id==='handoff-note')return handoffNoteMarkup(message,header);
   if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · ${escapeHtml(message.author||'IA')}</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
   const kind=authorKind(message),who=message.pending?'Você':authorName(message);
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
