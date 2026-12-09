@@ -286,3 +286,24 @@ test('retomada usa o classificador cadastrado no agente de vendas', async () => 
   assert.match(padrao, /^Classifique a conversa para reengajamento/);
   assert.equal(followupClassifierPrompt({category: 'Cobrança', followClassifierPrompt: custom}), padrao);
 });
+
+test('CEP mandado antes vira endereço conhecido em toda resposta (não pergunta a cidade de novo)', async () => {
+  const {lastCustomerCep} = await import('../worker/attendance-ai.js');
+  assert.equal(lastCustomerCep([{direction:'in',body:'16201193'},{direction:'out',body:'Obrigada! O CEP é de Birigui'},{direction:'in',body:'240'}]), '16201193');
+  assert.equal(lastCustomerCep([{direction:'in',body:'meu cep é 16201-193'}]), '16201193');
+  assert.equal(lastCustomerCep([{direction:'in',body:'CPF 123.456.789-09 tel 18996381712'}]), '');
+  const calls = [];
+  const fetchApi = async (url, options) => {
+    calls.push({url, body: options?.body ? JSON.parse(options.body) : null});
+    if (url.includes('viacep.com.br/ws/16201193/')) return Response.json({logradouro:'Rua X', bairro:'Centro', localidade:'Birigui', uf:'SP'});
+    if (url.includes('openai.com')) return modelResponse({action:'reply', message:'Qual o número da casa?', summary:''});
+    throw Error('Unexpected URL ' + url);
+  };
+  await generateAttendanceReply({...job, agent:{...job.agent, tools:['Consultar CEP']},
+    messages:[{direction:'in',body:'Oi'},{direction:'in',body:'16201193'},{direction:'out',body:'O CEP é de Birigui. Qual o número?'},{direction:'in',body:'240'}]}, env, fetchApi);
+  const ai = calls.find(c => c.url.includes('openai.com'));
+  assert.match(ai.body.instructions, /CEP 16201-193 .*Birigui\/SP.*não pergunte a cidade/);
+  const semFerramenta = [];
+  await generateAttendanceReply({...job, messages:[{direction:'in',body:'16201193'}]}, env, async (url, o) => { semFerramenta.push(url); return modelResponse(answer); });
+  assert.ok(!semFerramenta.some(u => u.includes('viacep')));
+});
