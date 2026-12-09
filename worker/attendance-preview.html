@@ -325,6 +325,11 @@ const pending = new Map();
 // e os envios de cada conversa saem em ordem. Falha mostra "Não enviada · Reenviar" na própria bolha.
 const pendingOut = new Map(), sendChains = new Map();
 const pendingLabel=(body,media)=>media?.type==='audio'?'🎤 Áudio':media?.type==='image'?'🖼 Imagem'+(body?' · '+body:''):media?.type==='document'?'📎 '+media.name+(body?'\n'+body:''):body;
+// Mensagem recém-enviada fica na tela até a atualização do banco trazê-la (evita sumir e voltar).
+const recentSent=new Map();
+function keepSent(cycleId,msg){if(!cycleId)return;recentSent.set(cycleId,[...(recentSent.get(cycleId)||[]),{msg,until:Date.now()+180000}]);}
+function sameSent(a,b){return a.direction==='out'&&(a.id===b.id||(String(a.body||'').trim()===String(b.body||'').trim()&&Math.abs(Number(a.at)-Number(b.at))<180000));}
+function mergeSent(cycleId,list){const kept=(recentSent.get(cycleId)||[]).filter(k=>k.until>Date.now()&&!list.some(m=>sameSent(m,k.msg)));if(kept.length)recentSent.set(cycleId,kept);else recentSent.delete(cycleId);if(!kept.length)return list;return [...list,...kept.map(k=>k.msg)].sort((a,b)=>Number(a.at)-Number(b.at));}
 function queueSend(person,body,media){
  const item={key:crypto.randomUUID(),cycleId:person.cycleId,person,body,media,at:Date.now(),state:'sending',label:pendingLabel(body,media)};
  pendingOut.set(person.cycleId,[...(pendingOut.get(person.cycleId)||[]),item]);
@@ -339,6 +344,7 @@ async function deliver(item){
   const isMetaItem=item.person?.channel==='meta';const at=Number.isFinite(Number(raw.at))&&Number(raw.at)>0?Number(raw.at):(Date.parse(raw.at)||Date.now());
   const sent={...raw,at,jid:isMetaItem?(item.person.jid||raw.jid):raw.jid,authorKind:raw.authorKind||'human',author:raw.author||'Você'};
   pendingOut.set(item.cycleId,(pendingOut.get(item.cycleId)||[]).filter(p=>p!==item));
+  keepSent(item.cycleId,sent);
   if(selected?.cycleId===item.cycleId){selected={...selected,jid:sent.jid};messages=messages.filter(m=>m.id!==sent.id);messages.push(sent);recentByChat[sent.jid]=messages;}
   const base=threads.find(t=>t.cycleId===item.cycleId)||item.person;
   threads=[{...base,jid:sent.jid,body:sent.body,at:sent.at},...threads.filter(t=>t.cycleId!==item.cycleId)];
@@ -521,7 +527,8 @@ function renderMessages() {
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
  }).join('')||(selected?.jid&&!recentByChat[selected.jid]?'<div class="empty">Carregando mensagens…</div>':'<div class="empty">A conversa começa quando você escrever uma mensagem.</div>'));
  if(log.dataset.markup!==markup){const keep=msgWindow.restore;const prevH=log.scrollHeight,prevTop=log.scrollTop;log.dataset.markup=markup;log.innerHTML=markup;if(keep){msgWindow.restore=false;log.scrollTop=log.scrollHeight-prevH+prevTop;}else if(nearBottom)log.scrollTop=log.scrollHeight;}
- log.onscroll=()=>{if(log.scrollTop<80&&log.querySelector('.load-older')&&!msgWindow.busy){msgWindow.busy=true;setTimeout(()=>{msgWindow.limit+=MSG_PAGE;msgWindow.restore=true;msgWindow.busy=false;renderMessages();},150);}};
+ if(!log.dataset.userScroll){log.dataset.userScroll='1';const mark=()=>{msgWindow.userAt=Date.now();};['wheel','touchmove','pointerdown','keydown'].forEach(ev=>log.addEventListener(ev,mark,{passive:true}));}
+ log.onscroll=()=>{if(log.scrollTop<80&&Date.now()-(msgWindow.userAt||0)<1500&&log.querySelector('.load-older')&&!msgWindow.busy){msgWindow.busy=true;setTimeout(()=>{msgWindow.limit+=MSG_PAGE;msgWindow.restore=true;msgWindow.busy=false;renderMessages();},150);}};
  renderSteps();
  for(const b of log.querySelectorAll('[data-retry]'))b.onclick=()=>retrySend(b.dataset.retry);
  for(const b of log.querySelectorAll('[data-discard]'))b.onclick=()=>discardSend(b.dataset.discard);
@@ -875,11 +882,11 @@ async function refresh() {
   if(changingConnection||epoch!==chatEpoch)return;
   if(data.status!=='connected'&&hasSnapshot)throw Error('WhatsApp temporariamente indisponível.');
   syncFailed=false;hasSnapshot=data.status==='connected';
-  connection=data;threads=data.conversations||[];
+  connection=data;threads=(data.conversations||[]).map(t=>{const k=(recentSent.get(t.cycleId)||[]).filter(x=>x.until>Date.now()).map(x=>x.msg).sort((a,b)=>b.at-a.at)[0];return k&&Number(k.at)>Number(t.at||0)?{...t,body:k.body,at:k.at,direction:'out',authorKind:k.authorKind,author:k.author}:t;});
   // Só a conversa aberta vem com histórico; as demais ficam com o que já foi carregado antes (cache).
   const cached=recentByChat;recentByChat={};for(const t of threads)if(cached[t.jid])recentByChat[t.jid]=cached[t.jid];Object.assign(recentByChat,data.recentByChat||{});
   if(!connected()&&wasConnected)clearChat();
-  else if(selected?.jid)messages=recentByChat[selected.jid]||[];
+  else if(selected?.jid)messages=mergeSent(selected.cycleId,recentByChat[selected.jid]||[]);
   const contact=selected?.jid&&threads.find(person=>person.jid===selected.jid);
   if(selected?.cycleId&&(!contact||contact.cycleId!==selected.cycleId)){selected=null;messages=[];renderChat();}
   else if(contact&&(contact.mine!==selected.mine||contact.cycleStatus!==selected.cycleStatus||contact.aiFinished!==selected.aiFinished||contact.ownerName!==selected.ownerName)){selected=contact;renderChat();}
@@ -941,7 +948,8 @@ $('list').onclick=event=>{
  selected=threads.find(person=>person.jid===item.dataset.jid)||null;messages=recentByChat[selected?.jid]||[];
  if(compact.matches)detailsOpen=false;
  $('board').classList.add('active-thread');renderList();renderChat();
- if(selected?.jid&&!recentByChat[selected.jid])refresh();
+ // Sempre busca a conversa completa ao abrir (o cache da lista pode ter só a última mensagem).
+ if(selected?.jid)refresh();
 };
 document.querySelectorAll('[data-dismiss]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 $('connection').hidden=true;$('new-conversation').hidden=true;
