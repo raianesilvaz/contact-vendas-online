@@ -15,7 +15,18 @@
   };
   
   const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST',context:'POST'};
-  let recording=null;const metaCycles=new Set();const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pela Evolution.';
+  let recording=null;const metaCycles=new Set();
+  // Números da VPS (servidor próprio) são de vendas/leads: entram na fila de IA, como os da Datafy.
+  let vpsNumbers={names:new Set(),at:0};
+  async function salesNumbers(token){
+    if(Date.now()-vpsNumbers.at<60000)return vpsNumbers.names;
+    try{const r=await fetch('/api/evolution/health?server=vps',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.ok)vpsNumbers={names:new Set((d.numbers||[]).map(n=>n.name).filter(Boolean)),at:Date.now()};
+      else if(d.notConfigured)vpsNumbers={names:new Set(),at:Date.now()};
+    }catch{}
+    return vpsNumbers.names;
+  }
+const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pela Evolution.';
   function cancelRecording(){const rec=recording;recording=null;if(rec){clearTimeout(rec.timer);rec.stream?.getTracks().forEach(t=>t.stop());if(rec.recorder?.state==='recording')rec.recorder.stop();}}
   window.addEventListener('pagehide',cancelRecording);
   const session = () => window.supabaseClient.auth.getSession();
@@ -151,7 +162,7 @@
         // Read durable linked messages through the same authorized active queue.
         // Só a conversa aberta vem com o histórico completo; as outras vêm com a última mensagem (fila leve).
         const openCycle=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload?.cycleId||'')?payload.cycleId:null;
-        const {data:queue,error:queueError}=await window.supabaseClient.rpc('contact_attendance_queue_snapshot',{p_cycle_id:openCycle});
+        const [{data:queue,error:queueError},sales]=await Promise.all([window.supabaseClient.rpc('contact_attendance_queue_snapshot',{p_cycle_id:openCycle}),salesNumbers(accessToken)]);
         if(queueError||!Array.isArray(queue))throw Error('Não foi possível consultar as conversas salvas.');
         const recentByChat=Object.create(null);
         for(const c of queue)recentByChat[c.instance_name+'|'+c.jid]=(c.messages||[]).slice().sort((a,b)=>a.at-b.at);
@@ -167,7 +178,7 @@
           recentByChat[jid]=recent;
           const previous={name:c.name,phone:c.phone};
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,cycleId:c.cycle_id,full:c.full===true,unreadCount:Number(c.unread)||0,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,sales:sales.has(c.instance_name),cycleId:c.cycle_id,full:c.full===true,unreadCount:Number(c.unread)||0,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
