@@ -10,7 +10,7 @@ Terceira opção de conexão na tela **Números** ("Teste no servidor próprio")
 ## Instalar
 1. Na VPS: `git clone` do repositório e `cd services/evolution/vps`.
 2. `cp .env.example .env` e preencher (valores do banco copiados do Render, chave nova, `contact_vps`).
-3. Conferir o nome da rede e do certresolver do Traefik que a Hostinger instalou (`docker network ls`, config do Traefik) e ajustar no `.env`.
+3. O Traefik da Hostinger roda em modo host, com entrypoint `websecure` e certresolver `letsencrypt`. A VPS de 4 GB precisa de swap (4 GB) para o build não travar.
 4. `docker compose up -d --build` e abrir `https://<EVOLUTION_HOST>/` (deve responder a Evolution).
 
 ## Ligar no sistema
@@ -19,3 +19,6 @@ No Cloudflare (Worker `contact-vendas-online`) criar os secrets:
 - `EVOLUTION_VPS_API_KEY` = a mesma `AUTHENTICATION_API_KEY` do `.env`
 
 Sem esses dois, a seção aparece como "Servidor ainda não instalado" e nada muda para os números do Render.
+
+## Instalação atual
+- VPS Hostinger KVM 1 (São Paulo): `srv2261882.hstgr.cloud`, projeto em `/opt/contact-vendas-online`, chave da API em `/root/evolution-vps-api-key.txt`.
