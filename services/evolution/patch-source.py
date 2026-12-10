@@ -60,6 +60,27 @@ change('src/api/routes/chat.router.ts',"      .post(this.routerPath('whatsappNum
         return res.status(HttpStatus.OK).json(response);
       })
       .post(this.routerPath('whatsappNumbers'),""")
+# History sync: conversations by LID (@lid) arrive without the phone. Fill key.remoteJidAlt like live messages
+# (from the history contacts or Baileys' LID map) and never use the LID digits as the contact name.
+change(service,"        const contactsMap = new Map();\n", """        const contactsMap = new Map();
+        const contactLidPn = new Map();
+        for (const c of contacts as any[]) {
+          const lid = c?.lid || (String(c?.id || '').endsWith('@lid') ? c.id : null);
+          const pn = c?.phoneNumber || (String(c?.id || '').endsWith('@s.whatsapp.net') ? c.id : null);
+          if (lid && pn) contactLidPn.set(lid, String(pn).replace(/:\\d+@/, '@'));
+        }
+""")
+change(service,"          if (!m.pushName && !m.key.fromMe) {", """          if (String(m.key.remoteJid || '').endsWith('@lid') && !(m.key as any).remoteJidAlt) {
+            let pn: any = contactLidPn.get(m.key.remoteJid);
+            if (!pn) {
+              try { pn = await this.client?.signalRepository?.lidMapping?.getPNForLID(m.key.remoteJid); } catch { pn = null; }
+            }
+            if (pn && /^\\d+(:\\d+)?@s\\.whatsapp\\.net$/.test(String(pn))) (m.key as any).remoteJidAlt = String(pn).replace(/:\\d+@/, '@');
+          }
+          if (!m.pushName && !m.key.fromMe) {""")
+change(service,"            } else if (participantJid) {", """            } else if ((m.key as any).remoteJidAlt && contactsMap.has((m.key as any).remoteJidAlt)) {
+              m.pushName = contactsMap.get((m.key as any).remoteJidAlt).name;
+            } else if (participantJid && !participantJid.endsWith('@lid')) {""")
 print('CONTACT history extension patched successfully')
 
 # Stable IDs plus a fresh key lookup avoid duplicate history on repeated requests.
