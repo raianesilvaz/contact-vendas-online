@@ -18,9 +18,10 @@ test('VPS só aceita endereço https',()=>{
 });
 
 test('número da VPS vai para a VPS; número desconhecido fica no Render',async()=>{
- const fetch=async url=>url.endsWith('/Teste%20VPS%20A')?Response.json({instance:{state:'open'}}):new Response('{}',{status:404});
+ const fetch=async url=>url.endsWith('instanceName=Teste%20VPS%20A')?Response.json([{name:'Teste VPS A',connectionStatus:'open'}]):url.includes('Cobranca%202%20A')?Response.json([]):new Response('{}',{status:404});
  assert.equal((await evolutionServerFor(vpsEnv,'Teste VPS A',fetch)).id,'vps');
  assert.equal((await evolutionServerFor(vpsEnv,'Cobranca 2 A',fetch)).id,'render');
+ assert.equal((await evolutionServerFor(vpsEnv,'Cobranca 9 A',fetch)).id,'render');
 });
 
 test('VPS fora do ar não derruba os números do Render',async()=>{
@@ -31,7 +32,7 @@ test('VPS fora do ar não derruba os números do Render',async()=>{
 test('envio do atendimento usa a VPS quando o número é dela',async()=>{
  const calls=[];
  const fetch=async(url,options)=>{calls.push({url,options});const body=options?.body?JSON.parse(options.body):null;
-  if(url.includes('/instance/connectionState/'))return Response.json({instance:{state:'open'}});
+  if(url.includes('/instance/fetchInstances?instanceName='))return Response.json([{name:'Teste VPS C',connectionStatus:'open'}]);
   if(url.includes('/rpc/'))return Response.json(body.p_operation==='reserve'?{ok:true,shouldSend:true,instance:'Teste VPS C',jid:'5511000000000@s.whatsapp.net'}:{ok:true,receipt:'WA-1',at:1});
   if(url.includes('/message/sendText/'))return Response.json({key:{id:'WA-1',fromMe:true}});
   throw Error('inesperado '+url)};
@@ -40,4 +41,10 @@ test('envio do atendimento usa a VPS quando o número é dela',async()=>{
  const send=calls.find(c=>c.url.includes('/message/sendText/'));
  assert.equal(send.url,'https://evo.exemplo.com.br/message/sendText/Teste%20VPS%20C');
  assert.equal(send.options.headers.apikey,'vps-key');
+});
+
+test('número do Render no banco compartilhado não é confundido com a VPS',async()=>{
+ // A VPS responde 200 em connectionState para números do Render; a lista dela vem vazia.
+ const fetch=async url=>url.includes('/connectionState/')?Response.json({instance:{state:'open'}}):Response.json([]);
+ assert.equal((await evolutionServerFor(vpsEnv,'Cobranca 2 Z',fetch)).id,'render');
 });

@@ -20,7 +20,7 @@ const owners = new Map();
 const OWNER_TTL = 5 * 60 * 1000;
 
 // Descobre em qual servidor está um número. Sem VPS configurada, é sempre o Render.
-// Pergunta à VPS se ela tem o número; se ela não tem (404), é do Render.
+// Pergunta à lista da VPS se ela tem o número; se não está lá, é do Render.
 // Se a VPS não responder, cai no Render sem guardar a resposta.
 export async function evolutionServerFor(env, instance, fetchApi = fetch) {
   const render = evolutionServer(env, 'render');
@@ -31,11 +31,15 @@ export async function evolutionServerFor(env, instance, fetchApi = fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetchApi(vps.base + '/instance/connectionState/' + encodeURIComponent(instance), {
+    // A lista da Evolution só traz os números do próprio clientName. connectionState não serve:
+    // ele responde 200 para qualquer número que exista no banco compartilhado, inclusive os do Render.
+    const response = await fetchApi(vps.base + '/instance/fetchInstances?instanceName=' + encodeURIComponent(instance), {
       headers: {apikey: vps.key, Accept: 'application/json'}, redirect: 'manual', signal: controller.signal
     });
     if (!response.ok && response.status !== 404) return render;
-    const id = response.ok ? 'vps' : 'render';
+    const list = response.ok ? await response.json().catch(() => null) : [];
+    if (!Array.isArray(list)) return render;
+    const id = list.some(x => (x?.name || x?.instance?.instanceName) === instance) ? 'vps' : 'render';
     owners.set(instance, {id, until: Date.now() + OWNER_TTL});
     return id === 'vps' ? vps : render;
   } catch {
