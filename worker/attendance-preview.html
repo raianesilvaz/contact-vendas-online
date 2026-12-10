@@ -531,6 +531,8 @@ function handoffNoteMarkup(message,header){
  const title=escapeHtml(String(message.author||'IA').replace(/^IA · /,''));
  return `${header}<div class="bubble internal-note handoff-note"><div class="hn-head"><b>📋 ${title}</b><span>Resumo da IA · Interno</span></div>${chips.length?'<div class="hn-chips">'+chips.map(c=>'<span>'+escapeHtml(c)+'</span>').join('')+'</div>':''}${who?'<div class="hn-who">'+escapeHtml(who)+'</div>':''}<details><summary>Ver dados completos</summary>${summaryMarkup(message.body)}</details><small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
 }
+// Nota interna da IA com o pedido (números por QR, como os da VPS): mesmo formato compacto da Datafy.
+function isOrderNote(m){if(m.direction!=='internal'||!/^IA\b/.test(String(m.author||'IA')))return false;const keys=String(m.body||'').split(/\r?\n/).map(l=>(/^([^:]{1,50}):/.exec(l.trim())||[])[1]).filter(Boolean).map(k=>k.toLowerCase());return keys.includes('cpf')&&(keys.includes('plano')||keys.includes('cep'))&&keys.length>=4;}
 const MSG_PAGE=40;const msgWindow={key:'',limit:MSG_PAGE,restore:false,busy:false};
 function renderMessages() {
  const log=$('messages');if(!log)return;
@@ -549,7 +551,7 @@ function renderMessages() {
   const label=message.at?dayLabel(message.at):'', header=label!==lastDay&&label?`<span class="day">${label}</span>`:'';
   lastDay=label;
   const mediaType=message.mediaType||(message.body==='[Áudio]'?'audio':null);
-  if(message.id==='handoff-note')return handoffNoteMarkup(message,header);
+  if(message.id==='handoff-note'||isOrderNote(message))return handoffNoteMarkup(message,header);
   if(message.direction==='internal')return `${header}<div class="bubble internal-note"><div class="summary-heading"><h3>Nota interna · ${escapeHtml(message.author||'IA')}</h3><span>Interno</span></div>${summaryMarkup(message.body)}<small>${time(message.at)} · Visível apenas para a equipe</small></div>`;
   const kind=authorKind(message),who=message.pending?'Você':authorName(message);
   return `${header}<div class="bubble ${message.direction==='out'?'out':''}${kind?' by-'+kind:''}${message.pending?' '+message.pending.state:''}">${message.direction==='out'&&who?`<span class="author">${escapeHtml(who)}</span>`:''}${['image','audio'].includes(mediaType)?`<button type="button" class="btn load-image" data-kind="${mediaType}" aria-label="${mediaType==='audio'?'Reproduzir áudio':'Visualizar imagem'}" data-image-id="${escapeHtml(message.id)}">${mediaType==='audio'?'▶':'Visualizar imagem'}</button>${mediaType==='audio'?'<input type="range" disabled value="0" style="width:110px;accent-color:#008b8b" aria-label="Progresso do áudio"><span style="font-size:11px;color:#006e73">0:00</span>':''}`:''}${mediaType==='audio'?'':/^\[Documento\]/.test(String(message.body||''))?docMarkup(message.body):`<p>${escapeHtml(String(message.body||''))}</p>`}<small>${time(message.at)}${message.pending?(message.pending.state==='failed'?` · <span class="send-failed">Não enviada</span> <button type="button" class="link-btn" data-retry="${message.pending.key}">Reenviar</button> <button type="button" class="link-btn" data-discard="${message.pending.key}">Descartar</button>`:' <span title="Enviando" aria-label="Enviando">🕓</span>'):message.direction==='out'?ticksMarkup(message):''}</small></div>`;
