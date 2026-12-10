@@ -3,7 +3,7 @@ import {customerDetailsWithEvidence} from './customer-evidence.js';
 import {missingFieldsMessage} from './missing-fields.js';
 const normalize=text=>String(text||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const labels={name:/^(?:nome completo|nome)\s*[:=-]\s*(.+)$/i,birth:/^(?:data de nascimento|nascimento)\s*[:=-]\s*(.+)$/i,cpf:/^cpf\s*[:=-]\s*(.+)$/i,mother:/^nome da m[aã]e\s*[:=-]\s*(.+)$/i,email:/^(?:e-?mail)\s*[:=-]\s*(.+)$/i,phone2:/^(?:segundo (?:n[uú]mero(?: de contato)?|telefone)|telefone 2|contato 2)\s*[:=-]\s*(.+)$/i};
-function explicitException(body){const t=normalize(body);
+export function explicitException(body){const t=normalize(body);
  return /\b(?:quero|preciso|prefiro|posso|gostaria|pode|vou querer)\b.{0,45}\b(?:falar|conversar|atendido|atendida|atendente|pessoa|humano|equipe|vendedor)\b|\b(?:falar|conversar)\b.{0,25}\b(?:pessoa|humano|atendente)\b|\bme (?:transfira|transfere|encaminha)\b/.test(t)
  || /\bja sou cliente\b|\bja tenho (?:um )?(?:contrato|pedido|internet instalada|servico)\b|\b(?:meu contrato|minha fatura|meu pedido)\b.{0,35}\b(?:existente|atual|atrasad[a-z]*|errad[a-z]*|pagar|cancelar|problema)\b|\binternet.{0,20}(?:caiu|nao funciona)|(?:cancelar|cancelamento).{0,20}(?:contrato|servico)|\bsegunda via\b|\bvisita tecnica\b/.test(t)
  || /(?:nao (?:tenho|possuo)|sem).{0,25}(?:e-?mail|segundo (?:numero|telefone)|outro (?:numero|telefone))/.test(t)
@@ -11,7 +11,7 @@ function explicitException(body){const t=normalize(body);
  || /\b(?:moro|endereco|instalar|minha casa|fica|residencia)\b.{0,35}\b(?:sitio|chacara|fazenda|zona rural|area rural|estrada vicinal)\b|^(?:area|zona) rural$/.test(t)
  || (/(?:fidelidade|multa|portabilidade|prazo)/.test(t)&&/(?:antes de (?:decidir|contratar|fechar)|so (?:contrato|fecho|continuo) se|indispensavel)/.test(t));
 }
-function registrationStart(messages){return messages.findIndex(m=>m.direction==='out'&&(/an[aá]lise de cr[eé]dito.{0,60}(?:dados|precisar)/is.test(m.body||'')||[/nome completo\s*:/i,/data de nascimento\s*:/i,/nome da m[aã]e\s*:/i,/segundo (?:n[uú]mero|telefone).{0,15}:/i].filter(r=>r.test(m.body||'')).length>=2))}
+export function registrationStart(messages){return messages.findIndex(m=>m.direction==='out'&&(/an[aá]lise de cr[eé]dito.{0,60}(?:dados|precisar)/is.test(m.body||'')||[/nome completo\s*:/i,/data de nascimento\s*:/i,/nome da m[aã]e\s*:/i,/segundo (?:n[uú]mero|telefone).{0,15}:/i].filter(r=>r.test(m.body||'')).length>=2))}
 function recover(messages,start,modelDetails){
  const found={};let expected='name';
  for(const m of messages.slice(start+1)){
