@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inboundMessages, runMetaAi, withAdContext, runMetaFollowups, runMetaCron, unavailableGreeting, firstName} from '../worker/meta-ai.js';
+import {inboundMessages, runMetaAi, DATAFY_RETRY_DELAYS_MS, withAdContext, runMetaFollowups, runMetaCron, unavailableGreeting, firstName} from '../worker/meta-ai.js';
 import {metaWebhook} from '../worker/meta-webhook.js';
 import {DATAFY_BASE} from '../worker/meta-send.js';
 
@@ -223,4 +223,33 @@ test('texto fixo só quando nada do cliente chegou e a IA ainda não falou', () 
   assert.equal(firstName('maria clara'), 'Maria');
   assert.equal(firstName('Raiane Silva - BKO'), 'Raiane');
   assert.equal(firstName('123'), '');
+});
+
+test('erro passageiro da Datafy (HTTP 502) tenta de novo e a mensagem sai', async () => {
+  let tries = 0; const pauses = [];
+  const {api, calls} = fake({
+    start: () => ({reply: true, message_id: 'm2', agent_id: 'a1', agent, messages: [{direction: 'in', body: '240'}]}),
+    model: {action: 'reply', message: 'Perfeito, temos viabilidade.\nQual a sua necessidade?', summary: '', reason: '', details: emptyDetails},
+    datafy: () => (++tries === 1 ? new Response('<html>502 Bad Gateway</html>', {status: 502})
+      : Response.json({messages: [{id: 'wamid.DEPOISDO502'}]})),
+  });
+  const [r] = await runMetaAi([inboundMessages(payload)[1]], env, api, noWait, async ms => { pauses.push(ms); });
+  assert.equal(r.done, true);
+  assert.equal(tries, 2);
+  assert.deepEqual(pauses, [DATAFY_RETRY_DELAYS_MS[0]]);
+  assert.deepEqual(calls.filter(c => c.url.endsWith('/meta_attendance_ai_reply')).map(c => c.body.p_operation), ['reserve', 'sent']);
+});
+
+test('502 que não passa depois das novas tentativas registra a falha; erro 400 não é repetido', async () => {
+  const start = () => ({reply: true, message_id: 'm2', agent_id: 'a1', agent, messages: [{direction: 'in', body: 'Oi'}]});
+  const model = {action: 'reply', message: 'Olá!', summary: '', reason: '', details: emptyDetails};
+  const down = fake({start, model, datafy: () => new Response('bad gateway', {status: 502})});
+  const [r] = await runMetaAi([inboundMessages(payload)[1]], env, down.api, noWait, noWait);
+  assert.equal(r.reason, 'send_failed');
+  assert.equal(down.calls.filter(c => c.url.startsWith(DATAFY_BASE)).length, DATAFY_RETRY_DELAYS_MS.length + 1);
+  assert.equal(down.calls.find(c => c.body?.p_operation === 'failed').body.p_error, 'HTTP 502');
+
+  const bad = fake({start, model, datafy: () => Response.json({error: {code: 100, message: 'Invalid parameter'}}, {status: 400})});
+  await runMetaAi([inboundMessages(payload)[1]], env, bad.api, noWait, noWait);
+  assert.equal(bad.calls.filter(c => c.url.startsWith(DATAFY_BASE)).length, 1);
 });
