@@ -1,0 +1,24 @@
+# Evolution de teste na VPS (Hostinger, imagem "Docker e Traefik").
+# Usa a mesma imagem com os patches do Render (../Dockerfile) e grava no mesmo
+# Supabase, com DATABASE_CONNECTION_CLIENT_NAME próprio para não tocar nos números do Render.
+# O Traefik da Hostinger roda em network_mode host: ele alcança o container pela
+# rede bridge padrão; a porta 8080 fica publicada só em 127.0.0.1.
+services:
+  evolution:
+    build: ..
+    image: contact-evolution:vps
+    container_name: contact-evolution-vps
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.evolution.rule=Host(`${EVOLUTION_HOST}`)
+      - traefik.http.routers.evolution.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.evolution.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.evolution.loadbalancer.server.port=8080
+volumes:
+  evolution_instances:

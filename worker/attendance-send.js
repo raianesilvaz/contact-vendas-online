@@ -1,3 +1,4 @@
+import { evolutionServerFor } from './evolution-servers.js';
 const reply = (status, body) => Response.json(body, {status, headers:{'Cache-Control':'no-store'}});
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -40,9 +41,10 @@ export async function sendAttendanceMessage(input, env, headers, fetchApi = fetc
       : 'Envio em processamento ou sem confirmação. Confira o histórico antes de tentar novamente.'});
     let saved = job;
     if (job.shouldSend) {
+      const server = await evolutionServerFor(env, job.instance, fetchApi);
       started = true;
-      const upstream = await fetchApi(`https://contact-evolution.onrender.com/message/${isAudio?'sendWhatsAppAudio':(isImage||isDocument)?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
-        method:'POST', headers:{apikey:env.EVOLUTION_API_KEY.trim(),'Content-Type':'application/json'},
+      const upstream = await fetchApi(`${server.base}/message/${isAudio?'sendWhatsAppAudio':(isImage||isDocument)?'sendMedia':'sendText'}/${encodeURIComponent(job.instance)}`, {
+        method:'POST', headers:{apikey:server.key,'Content-Type':'application/json'},
         redirect:'manual',signal:controller.signal,body:JSON.stringify(isAudio?{number:job.jid,audio:media.data.split(',')[1],encoding:true}:isDocument?{number:job.jid,mediatype:'document',mimetype:documentMime,media:media.data.split(',')[1],caption:message,fileName:documentName}:isImage?{number:job.jid,mediatype:'image',mimetype:media.data.slice(5,media.data.indexOf(';')),media:media.data.split(',')[1],caption:message,fileName:'imagem.'+(media.data.startsWith('data:image/jpeg')?'jpg':media.data.slice(11,media.data.indexOf(';')))}:{number:job.jid,text:message,linkPreview:false})
       });
       if (!upstream.ok) throw Error('send');

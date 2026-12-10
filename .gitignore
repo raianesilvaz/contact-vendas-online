@@ -3,3 +3,4 @@ site.tar.gz
 node_modules/
 .wrangler/
 public/deployment-version.json
+services/evolution/vps/.env

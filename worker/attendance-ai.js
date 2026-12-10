@@ -3,6 +3,7 @@ import { usageRecord } from './ai-usage.js';
 import { validCpf } from './agent-tools.js';
 import { customerDetailsWithEvidence, orderSummary } from './customer-evidence.js';
 import { missingFieldsMessage } from './missing-fields.js';
+import { evolutionServerFor } from './evolution-servers.js';
 
 const json = (body, status = 200) => Response.json(body, {
   status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261204-registration-handoff-guard'}
@@ -307,9 +308,10 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
     const ready = await rpc('prepare', result);
     if (!ready?.ok) return json({ok: false, cancelled: true});
     // The database performs a final ownership check immediately before this send.
+    const server = await evolutionServerFor(env, job.instance, fetchApi);
     sending = true;
-    const response = await timedFetch(fetchApi, `https://contact-evolution.onrender.com/message/sendText/${encodeURIComponent(job.instance)}`, {
-      method: 'POST', headers: {apikey: env.EVOLUTION_API_KEY.trim(), 'Content-Type': 'application/json'},
+    const response = await timedFetch(fetchApi, `${server.base}/message/sendText/${encodeURIComponent(job.instance)}`, {
+      method: 'POST', headers: {apikey: server.key, 'Content-Type': 'application/json'},
       body: JSON.stringify({number: job.jid, text: result.message, linkPreview: false}),
       redirect: 'manual'
     }, 45000);

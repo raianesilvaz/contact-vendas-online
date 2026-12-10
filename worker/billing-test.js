@@ -1,5 +1,6 @@
 import {evolutionConnectionOpen} from './evolution-connection.js';
 import {billingMessage} from './billing-dispatch.js';
+import {evolutionServerFor} from './evolution-servers.js';
 const reply=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // Reached only after evolutionHealth authenticates an active admin and same-origin POST.
@@ -17,9 +18,10 @@ export async function sendBillingTest(input,env,headers,fetchApi=fetch){
   if(!/^[1-9][0-9]{10,14}@s\.whatsapp\.net$/.test(job.jid||'')||!job.instance)throw Error('Destino de teste inválido.');
   const message='🧪 TESTE DE COBRANÇA — DADOS FICTÍCIOS\n\n'+billingMessage({address:'Rua Exemplo, 123 - Centro - Cidade/SP',...job});
   const controller=new AbortController();sendTimer=setTimeout(()=>controller.abort(),45000);
-  const opts={headers:{apikey:env.EVOLUTION_API_KEY.trim(),'Content-Type':'application/json'},redirect:'manual',signal:controller.signal};
+  const server=await evolutionServerFor(env,job.instance,fetchApi);
+  const opts={headers:{apikey:server.key,'Content-Type':'application/json'},redirect:'manual',signal:controller.signal};
   await rpc('prepare',{message});sending=true;
-  const sent=await fetchApi('https://contact-evolution.onrender.com/message/sendText/'+encodeURIComponent(job.instance),{...opts,method:'POST',body:JSON.stringify({number:job.jid,text:message,linkPreview:false})});
+  const sent=await fetchApi(server.base+'/message/sendText/'+encodeURIComponent(job.instance),{...opts,method:'POST',body:JSON.stringify({number:job.jid,text:message,linkPreview:false})});
   if(!sent.ok)throw Error('Envio não confirmado.');const data=await sent.json();if(!data.key?.id||data.key.fromMe!==true)throw Error('Envio não confirmado.');receipt=String(data.key.id);
   await rpc('sent',{receipt});return reply(200,{ok:true,request:input.request,message});
  }catch(e){if(reserved){try{await rpc(receipt?'sent':'fail',receipt?{receipt}:{})}catch{}}
