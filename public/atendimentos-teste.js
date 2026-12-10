@@ -177,7 +177,7 @@ const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pel
           recentByChat[jid]=recent;
           const previous={name:c.name,phone:c.phone};
           const latest=recent[recent.length-1];
-          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:labelMap.get(c.cycle_id)||[],instanceLabel:c.instance_label||c.instance_name,sales:sales.has(c.instance_name),cycleId:c.cycle_id,full:c.full===true,unreadCount:Number(c.unread)||0,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
+          return {...previous,...latest,jid,phone:previous?.phone||(/^\d+@s\.whatsapp\.net$/.test(c.jid)?'+'+c.jid.split('@')[0]:''),name:previous?.name||'',body:latest?.body||'Novo atendimento',at:latest?.at||opened,openedAt:opened,labels:[...(c.from_ad?[{id:'meta-ad',name:'Anúncio',color:'#1877f2'}]:[]),...(labelMap.get(c.cycle_id)||[])],ad:c.ad&&typeof c.ad==='object'?c.ad:null,instanceLabel:c.instance_label||c.instance_name,sales:sales.has(c.instance_name),cycleId:c.cycle_id,full:c.full===true,unreadCount:Number(c.unread)||0,assignedAt:Date.parse(c.assigned_at)||0,canAdminClaim:isAdmin,cycleStatus:c.status,aiFinished:c.ai_finished===true,mine:c.mine===true,ownerName:c.owner_name||''};
         });
         const readTable=window.supabaseClient.from('contact_attendance_read_receipts');
         const incoming=c=>[...new Set((recentByChat[c.jid]||[]).filter(m=>m.direction==='in'&&m.id).map(m=>String(m.id)))];
