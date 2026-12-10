@@ -114,13 +114,12 @@ const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pel
           return;
         }
         if(action==='recordStart'){
-          if(metaCycles.has(payload?.cycleId))throw Error('Por enquanto, o canal oficial envia só texto.');
           if(recording)throw Error('Já existe uma gravação.');
           const rec={cycleId:payload?.cycleId};recording=rec;
           try{
             const {data:q,error}=await window.supabaseClient.rpc('contact_attendance_queue_v4');
             if(error||!q?.some(c=>c.cycle_id===rec.cycleId&&c.mine&&c.status==='human'))throw Error('Assuma o atendimento.');
-            const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+            const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}});
             if(recording!==rec){stream.getTracks().forEach(t=>t.stop());throw Error('Gravação cancelada.');}
             rec.stream=stream;
             const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
@@ -152,7 +151,7 @@ const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pel
           return value;
         };
         if(action==='image'&&metaCycles.has(payload?.cycleId))throw Error('Imagens do canal oficial ainda não estão disponíveis.');
-        if(action==='send'&&metaCycles.has(payload?.cycleId)){if(payload?.media)throw Error('Por enquanto, o canal oficial envia só texto.');const sent=await call({action:'meta_send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message});if(!signedOut)reply({value:sent});return;}
+        if(action==='send'&&metaCycles.has(payload?.cycleId)){const sent=await call({action:'meta_send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});if(!signedOut)reply({value:sent});return;}
         if(action==='image'){const value=await call({action:'image',cycleId:payload?.cycleId,id:payload?.id});if(!signedOut)reply({value});return;}
         if(action==='send'){
           const sent=await call({action:'send',cycleId:payload?.cycleId,requestId:payload?.requestId,message:payload?.message,media:payload?.media});
