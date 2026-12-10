@@ -2,6 +2,7 @@ import { sendBillingTest } from './billing-test.js';
 import { sendAttendanceMessage } from './attendance-send.js';
 import { sendMetaMessage } from './meta-send.js';
 import { testMetaCosts } from './meta-costs.js';
+import { evolutionServer, evolutionServerFor, forgetEvolutionOwner } from './evolution-servers.js';
 function reply(status, body) {
   return Response.json(body, {status, headers: {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 }
@@ -38,6 +39,17 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
     const [profile] = await profiles.json();
     if (profile?.active !== true || (profile.role !== 'admin' && profile.attendance_enabled !== true)) return reply(403,{error:'Acesso exclusivo do administrador.'});
     if (!env.EVOLUTION_API_KEY) return reply(503,{error:'Integração ainda não configurada.'});
+    const pickServer = id => {
+      if (id !== undefined && id !== 'render' && id !== 'vps') return {error:reply(400,{error:'Servidor inválido.'})};
+      const found = evolutionServer(env, id || 'render');
+      return found ? {server:found} : {error:reply(503,{error:'Servidor VPS ainda não configurado.',notConfigured:true})};
+    };
+    let server;
+    if (request.method === 'GET') {
+      const picked = pickServer(new URL(request.url).searchParams.get('server') || undefined);
+      if (picked.error) return picked.error;
+      server = picked.server;
+    }
     stage = 'Evolution';
     const controller = new AbortController();
     timer = setTimeout(() => controller.abort(), 90000);
@@ -51,15 +63,18 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       if(input.action==='send')return sendAttendanceMessage(input,env,headers,fetchApi);
       if(input.action==='meta_send')return sendMetaMessage(input,env,headers,fetchApi);
       if(input.action==='meta_costs')return testMetaCosts(env,headers,fetchApi);
-      if(input.action==='image'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});const cycle=(await q.json()).find(c=>c.cycle_id===input.cycleId);if(!cycle||!/^.{1,200}$/.test(input.id||''))return reply(403,{error:'Atendimento inválido.'});const upstreamHeaders={apikey:env.EVOLUTION_API_KEY,'Content-Type':'application/json'};const h=await fetchApi('https://contact-evolution.onrender.com/chat/findMessages/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({where:{key:{remoteJid:cycle.jid}},page:1,offset:100}),signal:controller.signal});if(!h.ok)return reply(502,{error:'Histórico indisponível.'});const record=(await h.json())?.messages?.records?.find(x=>String(x.id)===input.id&&x.key?.remoteJid===cycle.jid&&Number(x.messageTimestamp)*1000>=Date.parse(cycle.opened_at)&&/^(imageMessage|audioMessage)$/.test(x.messageType||Object.keys(x.message||{})[0]||''));if(!record)return reply(404,{error:'Mídia não encontrada nesta conversa.'});if(!record.message?.imageMessage&&!record.message?.audioMessage)return reply(410,{error:'Esta mídia não ficou salva no servidor. Confira no celular do número.'});const m=await fetchApi('https://contact-evolution.onrender.com/chat/getBase64FromMediaMessage/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({message:{key:record.key},convertToMp4:false}),signal:controller.signal});if(!m.ok)return reply(502,{error:'Não foi possível recuperar a imagem.'});const v=await m.json();let mime=String(v.mimetype||(record.message.imageMessage||record.message.audioMessage).mimetype).split(';')[0];const b=String(v.base64||'').replace(/^data:(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4));base64,/,'');if(!/^(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4))$/.test(mime)||b.length>2796200||! /^[A-Za-z0-9+/]+={0,2}$/.test(b))return reply(422,{error:'Imagem indisponível ou acima de 2 MB.'});if(record.message.audioMessage){const head=atob(b.slice(0,Math.min(64,b.length)));if(head.startsWith('OggS'))mime='audio/ogg';else if(head.charCodeAt(0)===26&&head.charCodeAt(1)===69&&head.charCodeAt(2)===223&&head.charCodeAt(3)===163)mime='audio/webm';else if(head.slice(4,8)==='ftyp')mime='audio/mp4';else if(head.startsWith('ID3')||(head.charCodeAt(0)===255&&(head.charCodeAt(1)&224)===224))mime='audio/mpeg';else return reply(422,{error:'A Evolution retornou conteúdo sem formato de áudio reconhecido.'});}return reply(200,{data:'data:'+mime+';base64,'+b});}
+      if(input.action==='image'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});const cycle=(await q.json()).find(c=>c.cycle_id===input.cycleId);if(!cycle||!/^.{1,200}$/.test(input.id||''))return reply(403,{error:'Atendimento inválido.'});const media=await evolutionServerFor(env,cycle.instance_name,fetchApi);const upstreamHeaders={apikey:media.key,'Content-Type':'application/json'};const h=await fetchApi(media.base+'/chat/findMessages/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({where:{key:{remoteJid:cycle.jid}},page:1,offset:100}),signal:controller.signal});if(!h.ok)return reply(502,{error:'Histórico indisponível.'});const record=(await h.json())?.messages?.records?.find(x=>String(x.id)===input.id&&x.key?.remoteJid===cycle.jid&&Number(x.messageTimestamp)*1000>=Date.parse(cycle.opened_at)&&/^(imageMessage|audioMessage)$/.test(x.messageType||Object.keys(x.message||{})[0]||''));if(!record)return reply(404,{error:'Mídia não encontrada nesta conversa.'});if(!record.message?.imageMessage&&!record.message?.audioMessage)return reply(410,{error:'Esta mídia não ficou salva no servidor. Confira no celular do número.'});const m=await fetchApi(media.base+'/chat/getBase64FromMediaMessage/'+encodeURIComponent(cycle.instance_name),{method:'POST',headers:upstreamHeaders,body:JSON.stringify({message:{key:record.key},convertToMp4:false}),signal:controller.signal});if(!m.ok)return reply(502,{error:'Não foi possível recuperar a imagem.'});const v=await m.json();let mime=String(v.mimetype||(record.message.imageMessage||record.message.audioMessage).mimetype).split(';')[0];const b=String(v.base64||'').replace(/^data:(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4));base64,/,'');if(!/^(image\/(jpeg|png|webp)|audio\/(ogg|mpeg|webm|mp4))$/.test(mime)||b.length>2796200||! /^[A-Za-z0-9+/]+={0,2}$/.test(b))return reply(422,{error:'Imagem indisponível ou acima de 2 MB.'});if(record.message.audioMessage){const head=atob(b.slice(0,Math.min(64,b.length)));if(head.startsWith('OggS'))mime='audio/ogg';else if(head.charCodeAt(0)===26&&head.charCodeAt(1)===69&&head.charCodeAt(2)===223&&head.charCodeAt(3)===163)mime='audio/webm';else if(head.slice(4,8)==='ftyp')mime='audio/mp4';else if(head.startsWith('ID3')||(head.charCodeAt(0)===255&&(head.charCodeAt(1)&224)===224))mime='audio/mpeg';else return reply(422,{error:'A Evolution retornou conteúdo sem formato de áudio reconhecido.'});}return reply(200,{data:'data:'+mime+';base64,'+b});}
       const name=typeof input.name==='string'?input.name.trim():'';
       if(!/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,59}$/.test(name))return reply(400,{error:'Use um nome de até 60 caracteres, sem acentos.'});
+      if(input.action==='history'||input.server===undefined&&!['create'].includes(input.action))server=await evolutionServerFor(env,name,fetchApi);
+      else{const picked=pickServer(input.server);if(picked.error)return picked.error;server=picked.server;}
+      if(input.action==='create'||input.action==='delete')forgetEvolutionOwner(name);
       if(input.action==='restore'){readRestore=true;endpoint='/chat/restoreHistory/'+encodeURIComponent(name);method='POST';body=JSON.stringify({statusOnly:input.statusOnly===true});}
       else if(input.action==='history'){if(profile.role!=='admin'){const q=await fetchApi(base+'/rest/v1/rpc/contact_attendance_queue_v3',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});if(!q.ok)return reply(403,{error:'Fila indisponível.'});activeCycles=(await q.json()).filter(c=>c.instance_name===name);}readHistory=true;requestedJid=typeof input.jid==='string'?input.jid:'';if(requestedJid&&!/^\d+@(s\.whatsapp\.net|lid)$/.test(requestedJid)) return reply(400,{error:'Contato inválido.'});endpoint='/chat/findMessages/'+encodeURIComponent(name);method='POST';body=JSON.stringify({where:requestedJid?{key:{remoteJid:requestedJid}}:{},page:1,offset:100});}
       else if(input.action==='create'){endpoint='/instance/create';method='POST';body=JSON.stringify({instanceName:name,integration:'WHATSAPP-BAILEYS',qrcode:true});}
       else if(input.action==='qr'){
         // Só busca o QR se a conexão está em andamento NA MEMÓRIA da Evolution; nunca abre conexão nova.
-        const st=await fetchApi('https://contact-evolution.onrender.com/instance/connectionState/'+encodeURIComponent(name),{headers:{apikey:env.EVOLUTION_API_KEY,Accept:'application/json'},redirect:'manual',signal:controller.signal});
+        const st=await fetchApi(server.base+'/instance/connectionState/'+encodeURIComponent(name),{headers:{apikey:server.key,Accept:'application/json'},redirect:'manual',signal:controller.signal});
         if(!st.ok)return reply(502,{error:'Evolution retornou HTTP '+st.status+'.'});
         const state=String((await st.json().catch(()=>({})))?.instance?.state||'');
         if(state!=='connecting')return reply(200,{ok:true,state,qr:null});
@@ -70,8 +85,8 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       else if(input.action==='delete'){endpoint='/instance/delete/'+encodeURIComponent(name);method='DELETE';deleted=true;}
       else return reply(400,{error:'Ação inválida.'});
     }
-    const upstream = await fetchApi('https://contact-evolution.onrender.com'+endpoint,{
-      method,body,headers:{apikey:env.EVOLUTION_API_KEY,Accept:'application/json','Content-Type':'application/json'},redirect:'manual',signal:controller.signal
+    const upstream = await fetchApi(server.base+endpoint,{
+      method,body,headers:{apikey:server.key,Accept:'application/json','Content-Type':'application/json'},redirect:'manual',signal:controller.signal
     });
     if (!upstream.ok) return reply(502,{error:'Evolution retornou HTTP '+upstream.status+'.'});
     const data = await upstream.json();
@@ -97,7 +112,7 @@ export async function evolutionHealth(request, env, fetchApi = fetch) {
       return reply(200,{ok:true,qr:typeof qr==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(qr)&&qr.length<500000?qr:null});
     }
     if (!Array.isArray(data)) return reply(502,{error:'Resposta inesperada da Evolution.'});
-    return reply(200,{ok:true,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown'),phone:profile.role!=='admin'?'':String(x.ownerJid||x.instance?.owner||'').split('@')[0].replace(/[^0-9]/g,'').slice(0,15),profileName:String(x.profileName||'').slice(0,100)})).filter(x=>x.name)});
+    return reply(200,{ok:true,server:server.id,instances:data.length,numbers:data.map(x=>({name:String(x.name||x.instance?.instanceName||''),state:String(x.connectionStatus||x.instance?.state||'unknown'),phone:profile.role!=='admin'?'':String(x.ownerJid||x.instance?.owner||'').split('@')[0].replace(/[^0-9]/g,'').slice(0,15),profileName:String(x.profileName||'').slice(0,100)})).filter(x=>x.name)});
   } catch (error) {
     console.error('Evolution health failure', stage, error?.name, /invalid header/i.test(String(error?.message)) ? 'invalid_header' : /network|fetch|connect/i.test(String(error?.message)) ? 'network' : 'other');
     return reply(503,{error:stage === 'Evolution' ? 'Falha ao consultar a Evolution. '+(error?.name === 'AbortError' ? 'Tempo de espera excedido.' : 'Falha de comunicação.') : 'Falha ao verificar '+stage+' ('+(/invalid header/i.test(String(error?.message)) ? 'cabeçalho inválido' : /network|fetch|connect/i.test(String(error?.message)) ? 'rede' : error?.name === 'TypeError' ? 'TypeError' : 'erro interno')+').'});

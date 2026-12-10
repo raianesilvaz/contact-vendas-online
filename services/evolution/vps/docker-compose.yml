@@ -1,0 +1,25 @@
+# Evolution de teste na VPS (Hostinger, imagem "Docker e Traefik").
+# Usa a mesma imagem com os patches do Render (../Dockerfile) e grava no mesmo
+# Supabase, com DATABASE_CONNECTION_CLIENT_NAME próprio para não tocar nos números do Render.
+services:
+  evolution:
+    build: ..
+    container_name: contact-evolution-vps
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks: [traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-traefik}
+      - traefik.http.routers.evolution.rule=Host(`${EVOLUTION_HOST}`)
+      - traefik.http.routers.evolution.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.evolution.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.evolution.loadbalancer.server.port=8080
+volumes:
+  evolution_instances:
+networks:
+  traefik:
+    name: ${TRAEFIK_NETWORK:-traefik}
+    external: true
