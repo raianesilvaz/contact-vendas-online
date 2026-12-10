@@ -103,7 +103,7 @@ test('envio: erro da Datafy registra falha; repetição do mesmo pedido não ree
   assert.equal((await again.json()).id, 'wamid.JAENVIADO123');
 });
 
-test('envio: sem token configurado ou com mídia é recusado antes de qualquer chamada', async () => {
+test('envio: sem token configurado ou com mídia inválida é recusado antes de qualquer chamada', async () => {
   const {api, calls} = fakeApi({}, () => { throw Error('x'); });
   assert.equal((await sendMetaMessage({cycleId: conv, requestId: req, message: 'Oi'}, {...env, DATAFY_TOKEN: ''}, headers, api)).status, 503);
   assert.equal((await sendMetaMessage({cycleId: conv, requestId: req, message: 'Oi', media: {type: 'image'}}, env, headers, api)).status, 400);
