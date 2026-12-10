@@ -800,12 +800,10 @@ function renderChat() {
  const updateSend=()=>{send.disabled=composeMode==='note'?(savingNote||!draft.value.trim()):(recording||recordBusy||(!media&&!draft.value.trim()));};
  const clearMedia=()=>{media=null;$('attach-file').value='';$('image-preview').hidden=true;$('pending-image').removeAttribute('src');$('pending-image').hidden=false;$('pending-doc').hidden=true;updateSend();};
  const resetMic=()=>{clearTimeout(recordTimer);clearInterval(recordClock);recording=false;mic.innerHTML=micIcon;mic.title='Gravar áudio';mic.classList.remove('recording');$('audio-preview').hidden=true;updateSend();};
- const onlyText=()=>{notify('O número oficial ainda envia só texto.');};
  $('cancel-audio').onclick=()=>{if(recording||recordBusy)request('recordCancel').catch(()=>{});resetMic();draft.focus();};
  // Áudio: 1º clique grava, 2º clique para e já envia (como no WhatsApp). "Cancelar" descarta.
  mic.onclick=async()=>{
   if(recordBusy||!connected()||selected?.cycleId!==person.cycleId)return;
-  if(isMeta)return onlyText();
   recordBusy=true;updateSend();
   try{
    if(!recording){
@@ -825,7 +823,7 @@ function renderChat() {
  const observer=new MutationObserver(()=>{if(!form.isConnected){observer.disconnect();clearTimeout(recordTimer);clearInterval(recordClock);if(recording||recordBusy)request('recordCancel').catch(()=>{});}});observer.observe($('conversation'),{childList:true});
  // Anexo: imagem (comprimida) ou documento (PDF, Word, Excel, TXT, CSV até 10 MB).
  const docTypes={pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',txt:'text/plain',csv:'text/csv'};
- $('pick-file').onclick=()=>{if(recording||recordBusy||!connected())return;if(isMeta)return onlyText();$('attach-file').click();};
+ $('pick-file').onclick=()=>{if(recording||recordBusy||!connected())return;$('attach-file').click();};
  $('cancel-image').onclick=()=>{clearMedia();draft.focus();};
  $('attach-file').onchange=async()=>{const file=$('attach-file').files[0];if(!file)return;try{
    if(['image/jpeg','image/png','image/webp'].includes(file.type)){
@@ -835,6 +833,7 @@ function renderChat() {
    }else{
     const ext=(file.name.split('.').pop()||'').toLowerCase(),mime=docTypes[ext];
     if(!mime)throw Error('Envie imagem, PDF, Word, Excel, TXT ou CSV.');
+    if(isMeta&&ext==='csv')throw Error('O número oficial não aceita CSV. Envie em Excel (XLSX) ou TXT.');
     if(file.size>10*1024*1024)throw Error('Arquivo maior que 10 MB.');
     const read=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(file);});
     if(!form.isConnected)return;

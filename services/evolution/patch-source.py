@@ -11,18 +11,34 @@ change(service,"import { getCollectionsDto }", "import { ContactHistory } from '
 change(service,'  public async profilePicture(number: string) {','''  private contactHistoryCoordinator: any;
   private contactHistory() {
     if (!this.contactHistoryCoordinator) this.contactHistoryCoordinator = new ContactHistory({
-      sendFull: (id: string) => this.client.sendPeerDataOperationMessage({
+      sendFull: (id: string, days = 1) => this.client.sendPeerDataOperationMessage({
         peerDataOperationRequestType: proto.Message.PeerDataOperationRequestType.FULL_HISTORY_SYNC_ON_DEMAND,
-        fullHistorySyncOnDemandRequest: {requestMetadata:{requestId:id},historySyncConfig:{fullSyncDaysLimit:1,recentSyncDaysLimit:1,fullSyncSizeMbLimit:20,storageQuotaMb:20,onDemandReady:true,completeOnDemandReady:true}}
+        fullHistorySyncOnDemandRequest: {requestMetadata:{requestId:id},historySyncConfig:{fullSyncDaysLimit:days,recentSyncDaysLimit:days,fullSyncSizeMbLimit:20,storageQuotaMb:20,onDemandReady:true,completeOnDemandReady:true}}
       }),
-      anchors: async () => {
-        const rows = await this.prismaRepository.message.findMany({where:{instanceId:this.instanceId,messageTimestamp:{gte:Math.floor(Date.now()/1000)-9*3600}},orderBy:{messageTimestamp:'desc'},take:3000,select:{key:true,messageTimestamp:true}});
+      anchors: async (start: number) => {
+        const rows = await this.prismaRepository.message.findMany({where:{instanceId:this.instanceId,messageTimestamp:{gte:Math.floor(start/1000)}},orderBy:{messageTimestamp:'desc'},take:3000,select:{key:true,messageTimestamp:true}});
         const seen = new Set<string>();
         return rows.filter((r:any)=>{const k=r.key;if(!k?.id||!/^\\d+@(s\\.whatsapp\\.net|lid)$/.test(k.remoteJid||'')||seen.has(k.remoteJid))return false;seen.add(k.remoteJid);return true;});
       },
       sendChat: (r:any) => this.client.fetchMessageHistory(100,r.key,ContactHistory.timestampMs(r.messageTimestamp))
     });
     return this.contactHistoryCoordinator;
+  }
+  // Presence: a heartbeat each minute while open; on open the database says since when the number was offline.
+  private contactPresenceTimer: any = null;
+  private contactPresenceGen = 0;
+  private contactPresenceStop() { this.contactPresenceGen++; clearInterval(this.contactPresenceTimer); this.contactPresenceTimer = null; }
+  private contactPresenceStart() {
+    this.contactPresenceStop();
+    const gen = this.contactPresenceGen, id = this.instanceId, db: any = this.prismaRepository;
+    db.$queryRawUnsafe('select contact_guardian.number_online($1) as since', id)
+      .then((rows: any) => { const since = rows?.[0]?.since; if (since && gen === this.contactPresenceGen) this.contactHistory().setSince(new Date(since).getTime()); })
+      .catch(() => this.logger.warn('CONTACT presence unavailable'))
+      .finally(() => {
+        if (gen !== this.contactPresenceGen) return;
+        this.contactPresenceTimer = setInterval(() => db.$queryRawUnsafe('select contact_guardian.number_heartbeat($1)', id).catch(() => {}), 60000);
+        this.contactPresenceTimer.unref?.();
+      });
   }
   public async restoreContactHistory(statusOnly = false) {
     if(statusOnly)return this.contactHistory().status();
@@ -31,7 +47,7 @@ change(service,'  public async profilePicture(number: string) {','''  private co
   }
   public async profilePicture(number: string) {''')
 # Delay until the socket's initial reconnect processing has settled.
-change(service,"    if (connection === 'open') {", "    if (connection === 'open') {\n      setTimeout(() => this.restoreContactHistory().catch(() => this.logger.warn('CONTACT history request failed')), 12000);")
+change(service,"    if (connection === 'open') {", "    if (connection === 'open') {\n      this.contactPresenceStart();\n      setTimeout(() => this.restoreContactHistory().catch(() => this.logger.warn('CONTACT history request failed')), 12000);")
 # Trim history before database, webhook and import processing, on every received batch.
 change(service,"        if (syncType === proto.HistorySync.HistorySyncType.ON_DEMAND) {\n          console.log('received on-demand history sync, messages=', messages);\n        }", "        messages = this.contactHistory().filter(messages);\n        const historyJids = new Set(messages.map(m=>m.key.remoteJid));\n        chats = chats.filter(c=>historyJids.has(c.id));\n        contacts = contacts.filter(c=>historyJids.has(c.id));")
 change(service,"          await this.prismaRepository.message.createMany({ data: messagesRaw, skipDuplicates: true });", "          const saved = await this.prismaRepository.message.createMany({ data: messagesRaw, skipDuplicates: true });\n          this.contactHistory().observe(messagesRaw.length, saved.count, isLatest, progress);")
@@ -51,4 +67,4 @@ change(service,"          messagesRaw.push(this.prepareMessage(m));", "         
 change(service,"          chatwootImport.getRepositoryMessagesCache(instance) ??", "          ")
 change(service,"          const messageRaw = this.prepareMessage(received);", "          if (received.key?.id && await this.prismaRepository.message.findFirst({where:{instanceId:this.instanceId,key:{path:['id'],equals:received.key.id}},select:{id:true}})) continue;\n          const messageRaw = this.prepareMessage(received);")
 
-change(service,"    if (connection === 'close') {", "    if (connection === 'close') {\n      this.contactHistoryCoordinator = null;")
+change(service,"    if (connection === 'close') {", "    if (connection === 'close') {\n      this.contactHistoryCoordinator = null;\n      this.contactPresenceStop();")
