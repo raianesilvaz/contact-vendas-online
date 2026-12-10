@@ -336,3 +336,47 @@ test('pedido completo usa a cidade do CEP quando a IA deixa a cidade vazia', asy
   assert.equal(out.action, 'transfer');
   assert.match(out.summary, /Birigui/);
 });
+
+const residencialConversa=[{direction:'in',body:'Quero consultar meu CEP'},{direction:'out',body:'Claro! Me passa o CEP, por favor 😊'},
+ {direction:'in',body:'18010260'},{direction:'out',body:'Perfeito, temos viabilidade.\nNós trabalhamos com internet residencial e internet residencial + internet móvel, qual a sua necessidade?'},
+ {direction:'in',body:'Residencial'}];
+function sequencedModel(outputs){
+ const bodies=[];
+ const fetch=async(url,options)=>{bodies.push(JSON.parse(options.body));const next=outputs[Math.min(bodies.length-1,outputs.length-1)];
+  return next.tool?Response.json({status:'completed',output:[{type:'function_call',name:'transfer_to_human',call_id:'t'+bodies.length,arguments:JSON.stringify(next.tool)}]}):modelResponse(next);};
+ return {fetch,bodies};
+}
+const emptyDetails=Object.fromEntries(["name","cpf","birth","mother","email","phone","phone2","cep","city","address","number","district","state","plan","due","autoDebit"].map(k=>[k,'']));
+for(const mode of ['json','tool'])test(`cliente responde "Residencial" e a IA transfere: revisa e envia o plano em vez de passar para a equipe (${mode})`,async()=>{
+ const transfer={action:'transfer',reason:'atendimento_humano',message:'Vou passar.',summary:'Cliente já informou interesse em plano residencial, mas ainda não foi apresentado o plano.',details:emptyDetails};
+ const plano={action:'reply',reason:'',message:'🎯 PLANO PREMIUM 600 MEGAS + GLOBOPLAY',summary:'',details:emptyDetails};
+ const m=sequencedModel([mode==='tool'?{tool:transfer}:transfer,plano]);
+ const result=await generateAttendanceReply({...job,messages:residencialConversa},env,m.fetch);
+ assert.equal(result.action,'reply');assert.equal(result.message,plano.message);
+ assert.equal(m.bodies.length,2);assert.match(m.bodies[1].instructions,/REVISÃO: você decidiu passar/);
+ assert.doesNotMatch(m.bodies[0].instructions,/REVISÃO/);
+});
+test('se a IA confirma a transferência na revisão, transfere (sem terceira tentativa)',async()=>{
+ const transfer={action:'transfer',reason:'atendimento_humano',message:'Vou passar.',summary:'Cliente quer falar sobre a instalação já agendada.',details:emptyDetails};
+ const m=sequencedModel([transfer]);
+ const result=await generateAttendanceReply({...job,messages:residencialConversa},env,m.fetch,new Date('2026-12-10T15:00:00Z'));
+ assert.equal(result.action,'transfer');assert.equal(m.bodies.length,2);
+});
+for(const latest of ['Quero falar com uma atendente','Minha internet caiu'])test(`pedido claro de atendimento humano transfere direto, sem revisão: ${latest}`,async()=>{
+ const transfer={action:'transfer',reason:'atendimento_humano',message:'Vou passar.',summary:'Pedido do cliente.',details:emptyDetails};
+ const m=sequencedModel([transfer]);
+ const result=await generateAttendanceReply({...job,messages:[...residencialConversa.slice(0,-1),{direction:'in',body:latest}]},env,m.fetch);
+ assert.equal(result.action,'transfer');assert.equal(m.bodies.length,1);
+});
+test('cliente achou caro e pedido completo não passam pela revisão',async()=>{
+ const caro={action:'transfer',reason:'cliente_achou_caro',message:'Vou passar.',summary:'Cliente achou caro e não quis seguir',details:emptyDetails};
+ const m=sequencedModel([caro]);
+ const result=await generateAttendanceReply({...job,messages:residencialConversa},env,m.fetch);
+ assert.equal(result.action,'transfer');assert.equal(m.bodies.length,1);
+});
+test('agente de cobrança não passa pela revisão de transferência',async()=>{
+ const transfer={action:'transfer',reason:'atendimento_humano',message:'Vou passar.',summary:'Cliente pagou.',details:emptyDetails};
+ const m=sequencedModel([transfer]);
+ await generateAttendanceReply({...job,agent:{...job.agent,category:'Cobrança'},messages:residencialConversa},env,m.fetch);
+ assert.equal(m.bodies.length,1);
+});

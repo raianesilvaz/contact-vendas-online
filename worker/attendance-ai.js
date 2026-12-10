@@ -1,4 +1,4 @@
-import {guardRegistrationHandoff} from './collection-handoff.js';
+import {guardRegistrationHandoff, explicitException, registrationStart} from './collection-handoff.js';
 import { usageRecord } from './ai-usage.js';
 import { validCpf } from './agent-tools.js';
 import { customerDetailsWithEvidence, orderSummary } from './customer-evidence.js';
@@ -6,7 +6,7 @@ import { missingFieldsMessage } from './missing-fields.js';
 import { evolutionServerFor } from './evolution-servers.js';
 
 const json = (body, status = 200) => Response.json(body, {
-  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261204-registration-handoff-guard'}
+  status, headers: {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Contact-AI-Version': '20261210-sales-transfer-recheck'}
 });
 const clamp = (value, fallback, low, high) => Math.min(high, Math.max(low, Number(value) || fallback));
 async function timedFetch(fetchApi, url, options, milliseconds) {
@@ -121,8 +121,33 @@ async function lookupConversationCep(messages, fetchApi) {
   } catch { return {text: '', address: {}}; }
 }
 
+// Transferência no meio da venda (cliente respondendo o fluxo, ainda sem pedido): a IA às vezes passa para a
+// equipe em vez de seguir para a próxima etapa (ex.: cliente responde "Residencial" e ela não manda o plano).
+// Antes de transferir, pede uma segunda decisão lembrando o fluxo; se a IA ainda quiser transferir, transfere.
+const SALES_KEEP_REASONS = new Set(['pedido_para_analise_de_credito', PRICE_DECLINED_REASON]);
+export function shouldRecheckTransfer(job, result) {
+  if (job.followup || job.transferRechecked || job.agent?.category !== 'Vendas') return false;
+  if (!result || result.action === 'reply' || SALES_KEEP_REASONS.has(result.reason)) return false;
+  const messages = job.messages || [];
+  if (!messages.some(m => m.direction === 'out') || registrationStart(messages) >= 0) return false;
+  const latest = messages.filter(m => m.direction === 'in').at(-1)?.body || '';
+  return !explicitException(latest);
+}
+const transferRecheckNote = summary => 'REVISÃO: você decidiu passar este atendimento para a equipe (resumo: "' +
+  String(summary || '').slice(0, 300) + '"). O cliente está respondendo ao fluxo de venda e ainda não há pedido concluído. ' +
+  'Releia a conversa e o prompt do agente: se a última mensagem responde a pergunta pendente (por exemplo, o tipo de plano), ' +
+  'siga para a próxima etapa com action reply (enviando o plano, o vencimento ou o que o fluxo mandar). ' +
+  'Só transfira se o cliente não quer contratar (já é cliente, suporte, cancelamento, reclamação, pediu para falar com uma pessoa, assunto alheio) ' +
+  'ou se o prompt do agente mandar transferir neste caso.';
+
 export async function generateAttendanceReply(job, env, fetchApi = fetch, now = new Date(), onUsage = async () => {}) {
   if (job.agent.category === 'Cobrança') return generateBillingReply(job, env, fetchApi, now, onUsage);
+  const result = await generateSalesReply(job, env, fetchApi, now, onUsage);
+  if (!shouldRecheckTransfer(job, result)) return result;
+  return generateSalesReply({...job, transferRechecked: true, transferRecheck: transferRecheckNote(result.summary)}, env, fetchApi, now, onUsage);
+}
+
+async function generateSalesReply(job, env, fetchApi, now, onUsage) {
   const config = job.agent;
   const tools = [];
   if (config.tools?.includes('Validar CPF')) tools.push(functionTool('validar_cpf',
@@ -147,8 +172,9 @@ export async function generateAttendanceReply(job, env, fetchApi = fetch, now = 
       'Nome, nascimento, CPF, nome da mãe, e-mail e telefones só podem ser preenchidos com valores escritos pelo cliente em mensagens recebidas deste atendimento. Exemplos no prompt, nomes do perfil, respostas anteriores da IA e resumos não comprovam esses dados. Depois da resposta sobre débito automático, solicite a lista de análise de crédito se ela ainda estiver pendente. Nunca deduza nem invente dados para avançar uma etapa.',
       'O resumo interno nunca deve ser incluído na mensagem ao cliente. Use a ferramenta validar_cpf quando exigida.',
       `Tom de voz: ${config.tone || 'Amigável'}.`,
-      config.prompt || '', known.text, config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : ''
-    ].join('\n\n'),
+      config.prompt || '', known.text, config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : '',
+      job.transferRecheck || ''
+    ].filter(Boolean).join('\n\n'),
     input: job.messages.map(m => ({role: m.direction === 'out' ? 'assistant' : 'user', content: m.body})),
     text: {format: {type: 'json_schema', name: 'attendance_reply', strict: true, schema: {
       type: 'object', properties: {action: {type: 'string', enum: ['reply', 'transfer', 'complete']},
