@@ -14,13 +14,14 @@ test('phone jid with device suffix is normalized',()=>{const {r}=setup();assert.
 test('normal encrypted messages are left to Baileys',()=>{const {r,asked}=setup();
  assert.equal(r.handle(ad({}, [{tag:'enc',attrs:{type:'pkmsg'},content:Buffer.from('x')}])),undefined);
  assert.equal(r.handle(ad({}, [])),undefined);assert.equal(asked.length,0);});
-test('groups, own devices, excluded types and old messages are ignored',()=>{const {r}=setup();
+test('groups, own devices, excluded types and old messages are ignored',()=>{const {r,records}=setup();
  assert.equal(r.handle(ad({from:'120363@g.us',participant:'1@lid'})),undefined);
  assert.equal(r.handle(ad({id:'B',recipient:'1@lid'})),undefined);
  assert.equal(r.handle(ad({from:'status@broadcast'})),undefined);
  assert.equal(r.handle(ad({id:'C'},[{tag:'unavailable',attrs:{type:'view_once'}}])),undefined);
  assert.equal(r.handle(ad({id:'D'},[{tag:'unavailable',attrs:{type:'hosted_unavailable_fanout'}}])),undefined);
- assert.equal(r.handle(ad({id:'E',t:String(NOW/1000-15*86400)})),undefined);});
+ assert.equal(r.handle(ad({id:'E',t:String(NOW/1000-15*86400)})),undefined);
+ assert.deepEqual(records.map(x=>[x.s,x.e.outcome]),[['placeholder_skipped','view_once'],['placeholder_skipped','hosted_unavailable_fanout']]);});
 test('rate limit and failures never throw',async()=>{const {r,records}=setup({maxPerMinute:2,request:async()=>{throw Error('offline');}});
  r.handle(ad({id:'1'}));r.handle(ad({id:'2'}));assert.equal(r.handle(ad({id:'3'})),undefined);await flush();
  assert.ok(records.every(x=>x.e.outcome==='request_failed'));assert.equal(r.handle(null),undefined);});

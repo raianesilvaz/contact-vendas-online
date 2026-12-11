@@ -27,11 +27,19 @@ class UnavailableResend {
       const unavailable = children.find(c => c?.tag === 'unavailable');
       if (!unavailable) return;
       const type = String(unavailable.attrs?.type || '');
-      if (EXCLUDED.has(type)) return;
       // Only 1:1 messages from customers: no groups, status, newsletters or our own other devices.
       if (a.recipient || a.participant || !DIRECT.test(a.from || '')) return;
       const id = a.id;
       if (typeof id !== 'string' || !id || id.length > 200 || this.seen.has(id)) return;
+      const outcome = /^[a-z_]{1,40}$/.test(type) ? type : 'unavailable';
+      const key = { remoteJid: a.from.replace(/:\d+@/, '@'), fromMe: false, id };
+      if (EXCLUDED.has(type)) {
+        // Types WhatsApp Web does not resend: keep the type visible in the Guardian to learn from new cases.
+        this.seen.set(id, this.now());
+        while (this.seen.size > this.maxSeen) this.seen.delete(this.seen.keys().next().value);
+        this.record('placeholder_skipped', key, { outcome });
+        return;
+      }
       const sentAt = Number(a.t);
       if (Number.isFinite(sentAt) && sentAt > 0 && this.now() / 1000 - sentAt > MAX_AGE_SECONDS) return;
       const now = this.now();
@@ -39,9 +47,7 @@ class UnavailableResend {
       if (this.window.length >= this.maxPerMinute) return;
       this.window.push(now);
       this.seen.set(id, now);
-      if (this.seen.size > this.maxSeen) this.seen.delete(this.seen.keys().next().value);
-      const key = { remoteJid: a.from.replace(/:\d+@/, '@'), fromMe: false, id };
-      const outcome = /^[a-z_]{1,40}$/.test(type) ? type : 'unavailable';
+      while (this.seen.size > this.maxSeen) this.seen.delete(this.seen.keys().next().value);
       Promise.resolve()
         .then(() => this.request({ ...key }))
         .then(() => this.record('placeholder_requested', key, { outcome }))
