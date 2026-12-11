@@ -32,3 +32,13 @@
 @media (max-width: 600px) {
   .attendance-test-content { padding: 10px 12px; }
 }
+/* Modo escuro da tela de Atendimentos (mantém o verde-azulado do CONTACT) */
+body:has(.attendance-test-main) { background: #101417; color-scheme: dark; }
+.attendance-test-main {
+  --bg: #101417; --surface: #181d21; --line: #263038; --ink: #dce6ea; --muted: #8fa0a8;
+  background: #101417; color: var(--ink);
+}
+.attendance-test-main > .topbar { background: #151a1e; border-bottom-color: #263038; color: #dce6ea; }
+.attendance-test-main > .topbar .topbar-title strong { color: #dce6ea; }
+.attendance-test-main > .topbar .topbar-title span, .attendance-test-main > .topbar .topbar-title b { color: #8fa0a8; }
+.attendance-test-main > .topbar .menu-button { color: #dce6ea; }
