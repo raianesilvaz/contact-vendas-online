@@ -31,6 +31,21 @@ export function billingMessage(job){
   return message;
 }
 
+// Motivos que a resposta pode devolver (ficam em net._http_response para diagnóstico).
+const REASONS=new Set(['invalid_destination','invalid_financial_context','unknown_billing_variable','invalid_billing_message','number_disconnected','connection_check_timeout','connection_check_failed','billing_job_unavailable','send_unconfirmed','receipt_pending']);
+
+// Confere só o número da cobrança (connectionState, leve). Se essa consulta falhar ou não
+// disser "open", usa a lista completa (fetchInstances) como segunda opinião.
+export async function billingConnectionOpen(instance,env,fetchApi=fetch){
+  const server=await evolutionServerFor(env,instance,fetchApi);
+  try{
+    const response=await timed(fetchApi,server.base+'/instance/connectionState/'+encodeURIComponent(instance),{headers:{apikey:server.key,Accept:'application/json'}},15000);
+    if(response.ok){const body=await response.json().catch(()=>null);if((body?.instance?.state||body?.state)==='open')return true}
+  }catch{}
+  try{return await evolutionConnectionOpen(instance,env,fetchApi)}
+  catch(e){throw Error(/demorou/.test(String(e?.message))?'connection_check_timeout':'connection_check_failed')}
+}
+
 export async function billingDispatch(request,env,fetchApi=fetch){
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   if(env.SUPABASE_URL!=='https://loemekgsmzijuccekfei.supabase.co'||!env.SUPABASE_PUBLISHABLE_KEY||!env.EVOLUTION_API_KEY)return json({error:'configuration_missing'},503);
@@ -51,7 +66,7 @@ export async function billingDispatch(request,env,fetchApi=fetch){
     if(!/^[1-9][0-9]{6,14}@s\.whatsapp\.net$/.test(job.jid||'')||!job.instance)throw Error('invalid_destination');
     // No generation is needed for the opening: interpolate only verified financial data.
     const message=billingMessage(job);
-    if(!await evolutionConnectionOpen(job.instance,env,fetchApi))throw Error('number_disconnected');
+    if(!await billingConnectionOpen(job.instance,env,fetchApi))throw Error('number_disconnected');
     const prepared=await rpc('prepare',{message});if(!prepared?.ok)return json({ok:false,cancelled:true});
     const server=await evolutionServerFor(env,job.instance,fetchApi);
     sending=true;
@@ -60,9 +75,10 @@ export async function billingDispatch(request,env,fetchApi=fetch){
     const sent=await response.json();if(!sent.key?.id||sent.key.fromMe!==true)throw Error('send_unconfirmed');receipt=String(sent.key.id);
     if(!(await rpc('sent',{messageId:receipt}))?.ok)throw Error('receipt_pending');
     return json({ok:true});
-  }catch{
+  }catch(e){
     // A timeout after send begins cannot be retried as a new demand.
-    try{if(receipt)await rpc('sent',{messageId:receipt});else await rpc('fail')}catch{}
-    return json({ok:false,error:sending?'send_requires_review':'pre_send_failed'},502);
+    const reason=REASONS.has(e?.message)?e.message:(e?.name==='AbortError'?'timeout':'unexpected_error');
+    try{if(receipt)await rpc('sent',{messageId:receipt});else await rpc('fail',{reason})}catch{}
+    return json({ok:false,error:sending?'send_requires_review':'pre_send_failed',reason},502);
   }
 }
