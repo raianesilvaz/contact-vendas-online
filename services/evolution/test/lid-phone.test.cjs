@@ -49,3 +49,9 @@ test('live message fixes the older rows of its conversation once',async()=>{cons
  await f.applyLive('26414334095531@lid','5514999990000@s.whatsapp.net');
  await f.applyLive('26414334095531@lid','5514999990000@s.whatsapp.net');
  assert.equal(calls.execute.length,1);});
+
+test('lid-mapping.update from Baileys fills the conversation',async()=>{const {f,calls}=setup();
+ await f.applyMappingUpdate({lid:'76798461247612@lid',pn:'5516999990000@s.whatsapp.net'});
+ await f.applyMappingUpdate([{lid:'1@lid',pn:'x'},{lid:'2:3@lid',phoneNumber:'5511988887777:1@s.whatsapp.net'}]);
+ assert.deepEqual(JSON.parse(calls.execute[0].a[1]),{'76798461247612@lid':'5516999990000@s.whatsapp.net'});
+ assert.deepEqual(JSON.parse(calls.execute[1].a[1]),{'2@lid':'5511988887777@s.whatsapp.net'});});

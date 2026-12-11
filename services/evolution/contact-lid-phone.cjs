@@ -70,6 +70,17 @@ class LidPhone {
     return updated;
   }
 
+  // Baileys emits 'lid-mapping.update' when WhatsApp tells it a LID's phone after the message was stored.
+  async applyMappingUpdate(update) {
+    const list = Array.isArray(update) ? update : update?.mappings || [update];
+    const pairs = new Map();
+    for (const u of list) {
+      const l = lidJid(u?.lid), p = pnJid(u?.pn || u?.phoneNumber);
+      if (l && p) pairs.set(l, p);
+    }
+    return this.apply(pairs);
+  }
+
   // Looks up, in Baileys' own LID map, the conversations still shown without phone. At most once a minute.
   async scan({ force = false } = {}) {
     const now = this.now();

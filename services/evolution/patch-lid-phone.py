@@ -10,6 +10,7 @@ def change(file,before,after):
 service='src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts'
 change(service,"import { ContactHistory } from '@utils/contact-history.cjs';","import { ContactHistory } from '@utils/contact-history.cjs';\nimport { LidPhone as ContactLidPhone, collectPairs as contactLidPairs } from '@utils/contact-lid-phone.cjs';")
 change(service,'  public async profilePicture(number: string) {','''  private contactLidPhoneFill: any;
+  private contactLidPhoneTimer: any;
   private contactLidPhone() {
     if (!this.contactLidPhoneFill) {
       const db: any = this.prismaRepository;
@@ -32,7 +33,17 @@ change(service,"        messages = this.contactHistory().filter(messages);\n",""
         messages = this.contactHistory().filter(messages);
 """)
 change(service,"      setTimeout(() => this.restoreContactHistory().catch(() => this.logger.warn('CONTACT history request failed')), 12000);","""      setTimeout(() => this.restoreContactHistory().catch(() => this.logger.warn('CONTACT history request failed')), 12000);
-      setTimeout(() => this.contactLidPhone().scan({ force: true }).catch((e: any) => this.logger.warn('CONTACT lid phone scan failed: ' + e?.message)), 20000);""")
+      setTimeout(() => this.contactLidPhone().scan({ force: true }).catch((e: any) => this.logger.warn('CONTACT lid phone scan failed: ' + e?.message)), 20000);
+      // The phone of a LID often arrives later (lid-mapping.update); before, the scan only ran at connect/history.
+      const contactLidClient: any = this.client;
+      if (contactLidClient?.ev && !contactLidClient.contactLidListener) {
+        contactLidClient.contactLidListener = true;
+        contactLidClient.ev.on('lid-mapping.update', (u: any) => this.contactLidPhone().applyMappingUpdate(u)
+          .catch((e: any) => this.logger.warn('CONTACT lid mapping fill failed: ' + e?.message)));
+      }
+      if (this.contactLidPhoneTimer) clearInterval(this.contactLidPhoneTimer);
+      this.contactLidPhoneTimer = setInterval(() => this.contactLidPhone().scan()
+        .catch((e: any) => this.logger.warn('CONTACT lid phone scan failed: ' + e?.message)), 5 * 60000);""")
 change(service,"          const messageRaw = this.prepareMessage(received);","""          if (String(received.key?.remoteJid || '').endsWith('@lid') && (received.key as any)?.remoteJidAlt) {
             this.contactLidPhone().applyLive(received.key.remoteJid, (received.key as any).remoteJidAlt).catch(() => {});
           }
