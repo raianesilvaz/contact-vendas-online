@@ -8,6 +8,8 @@
 - [ia] Verificar em produção a IA pedindo o "WhatsApp com DDD" em conversa por LID sem número e gravando o telefone (#211, migração `20261211160000_ai_ask_lid_phone.sql` aplicada). Em 2026-12-11 15h–16h40 BRT: 21 conversas LID na Hostinger, 3 sem telefone, 0 pedidos da IA ainda — conferir `contact_attendance.ai_jobs.response_text` e `contact_details` nas próximas conversas; se a IA não pedir, checar se o agente de Vendas está vinculado a esses números (2026-12-11)
 - [anúncios] Conferir "Venda a confirmar" (6 em 90 dias): cadastrar as vendas ou corrigir o motivo; próximo passo de produto é ligar a venda ao atendimento na criação (venda criada pela conversa grava o ciclo/lead) para não depender do telefone (2026-12-11)
 
+- [atendimento] Miniatura do anúncio no cartão "Cliente veio de anúncio" (Hostinger/QR): `contact_attendance_context` devolve `adThumb` (JPEG base64 de `externalAdReply.thumbnail`) — branch `claude/anuncio-miniatura` — migração `20261212100000_attendance_ad_thumbnail.sql` **não aplicada**; próximo passo: aplicar com autorização, mesclar e conferir uma conversa de anúncio. Depois: boas-vindas/`ref` do anúncio para IA e relatório; `ctwaClid` só após confirmar se a Meta aceita conversão de número não oficial (2026-12-11)
+
 ## Pendente
 - [render] Rebuild manual do Evolution no Render (Cobranca 2 e 3) para receber o patch do #210; não urgente (lá quase todas as conversas LID já têm telefone). Mensagens desses números chegando normalmente em 2026-12-11 16:35 BRT; conferir se o Guardião voltou a registrar eventos (2026-12-11)
 - [atendimento] 3 vendedoras ativas sem atendimento habilitado não aparecem na transferência; habilitar no perfil se devem atender (2026-12-11)
