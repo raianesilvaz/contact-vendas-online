@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- [docs] Estrutura de memória permanente (CLAUDE.md, STATUS, ARCHITECTURE, WORKFLOW) — `claude/memoria-permanente` — revisão e merge pela usuária (2026-12-11)
+- (nenhum)
 
 ## Pendente
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
@@ -15,6 +15,7 @@
 - [infra] Incluir `.dev.vars` e `.env` no `.gitignore` da raiz; criar `.dev.vars.example` só com nomes; adicionar `.nvmrc` e `.gitattributes` (2026-12-11)
 - [segurança] Remover hostname e caminho de chave da VPS de `services/evolution/vps/README.md` (repositório público) (2026-12-11)
 - [infra] Limpar ~200 branches remotas já mescladas (com autorização) (2026-12-11)
+- [infra] `/deployment-version.json` responde 404 em produção: o build da Cloudflare (Workers Builds) parece não rodar `npm run build`; conferir o comando de build no painel antes de usar esse arquivo para verificar deploys (2026-12-11)
 - [docs] Atualizar `README.md` com Atendimento, IA, Cobranças e Números (2026-12-11)
 - [produto] Decisões em aberto: comissão por indicação, métricas e dashboard de Parceiros — ver `docs/CONTEXT.md`
 
@@ -22,6 +23,7 @@
 - (nenhum)
 
 ## Concluído recentemente
+- [docs] Estrutura de memória permanente (CLAUDE.md, STATUS, ARCHITECTURE, WORKFLOW) — #192, merge 0d85750, Cloudflare Workers Builds OK, versão bbcacf8e (2026-12-11)
 - [evolution] Telefone das conversas por LID sem número — #191 (2026-12-11)
 - [atendimento] "Ver anúncio" abre em nova aba — #187
 - [evolution] Restaurar mensagens durante sincronização automática — #190
