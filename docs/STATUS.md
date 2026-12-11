@@ -25,6 +25,7 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [atendimento] Imagens "que não abrem" eram mensagens que o cliente apagou para todos (Evolution grava status EDITED e message=null); a tela mostra "🚫 Mensagem apagada para todos" — #209, migração `20261211140000_attendance_deleted_messages.sql` **aplicada no Supabase em 2026-12-11**. Mídias apagadas não são recuperáveis (2026-12-11)
 - [banco] Guardião: eventos guardados por 3 dias (antes 7) — #208, migração `20261211130000_guardian_events_retention_3_days.sql` **aplicada no Supabase em 2026-12-11** (2026-12-11)
 - [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. VACUUM FULL executado em 2026-12-11: tabela 81→22 MB, banco 298→239 MB (2026-12-11)
 - [atendimento] Modo escuro (#204) revertido a pedido; tela de Atendimentos de volta ao visual claro (2026-12-11)
