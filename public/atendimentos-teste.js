@@ -14,7 +14,7 @@
     login.hidden = false;
   };
   
-  const methods = {status:'GET',claim:'POST',returnAi:'POST',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST',context:'POST'};
+  const methods = {status:'GET',claim:'POST',returnAi:'POST',transfer:'POST',transferTargets:'GET',finish:'POST',send:'POST',history:'POST',reasons:'GET',newSale:'POST',details:'POST',saveDetails:'POST',labels:'POST',image:'POST',recordStart:'POST',recordStop:'POST',recordCancel:'POST',note:'POST',quickReplies:'GET',quickReplySave:'POST',quickReplyDelete:'POST',context:'POST'};
   let recording=null;const metaCycles=new Set();
   // Números da VPS (servidor próprio) são de vendas/leads: entram na fila de IA, como os da Datafy.
   let vpsNumbers={names:new Set(),at:0};
@@ -67,6 +67,18 @@ const META_BLOCK='Disponível por enquanto apenas para conversas do WhatsApp pel
  if(error)throw Error('Não foi possível carregar os motivos. Tente novamente.');
  reply({value:data||[]});return;
 }
+        if(action==='transferTargets'){
+          const {data,error}=await window.supabaseClient.rpc('contact_attendance_transfer_targets');
+          if(error)throw Error('Não foi possível carregar a equipe.');
+          reply({value:(data||[]).map(p=>({id:p.id,name:p.name,role:p.role}))});return;
+        }
+        if(action==='transfer'){
+          const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          if(!uuid.test(String(payload?.cycleId||''))||!uuid.test(String(payload?.toUserId||'')))throw Error('Transferência inválida.');
+          const {data:moved,error}=await window.supabaseClient.rpc(metaCycles.has(payload.cycleId)?'meta_attendance_transfer':'contact_attendance_transfer',{p_id:payload.cycleId,p_to:payload.toUserId});
+          if(error||moved!==true)throw Error('Não foi possível transferir. Atualize a conversa e tente novamente.');
+          reply({value:true});return;
+        }
         if(action==='claim'||action==='returnAi'||action==='finish'){
           if(typeof payload?.cycleId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.cycleId))throw Error('Atendimento inválido.');
           const isMeta=metaCycles.has(payload.cycleId);const {data:claimed,error}=await window.supabaseClient.rpc(isMeta?(action==='finish'?'meta_attendance_finish_with_reason':action==='returnAi'?'meta_attendance_return_ai':'meta_attendance_claim'):(action==='finish'?'contact_attendance_finish_with_reason':action==='returnAi'?'contact_attendance_return_ai':'contact_attendance_claim'),{p_id:payload.cycleId,...(action==='finish'?{p_reason:payload.reasonId||null}:{})});
