@@ -5,6 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
+- (nenhum)
 
 ## Pendente
 - [render] Números do Render (Cobranca 2 e 3) sem eventos no Guardião desde ~01:30 BRT de 2026-12-11; verificar se o servidor caiu (2026-12-11)
