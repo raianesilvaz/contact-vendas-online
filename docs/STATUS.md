@@ -9,7 +9,6 @@
 
 ## Pendente
 - [render] Números do Render (Cobranca 2 e 3) sem eventos no Guardião desde ~01:30 BRT de 2026-12-11; verificar se o servidor caiu (2026-12-11)
-- [banco] Guardião: retenção de `contact_guardian.events` de 7 para 3 dias (~35 MB → ~15 MB) — migração `20261211130000_guardian_events_retention_3_days.sql`, branch `claude/guardiao-retencao-3-dias` — **não aplicada**: aguarda aprovação para aplicar e merge (2026-12-11)
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
 - [guardião] Guardião na Saúde do sistema — PR #110 (`feature/guardian-health-panel`) — verificar se foi substituído pela migração `20261205223505_guardian_health_panel.sql`; fechar ou atualizar (2026-12-11)
 - [guardião] Investigar origem das correlações `decrypt_error` pendentes antes de atribuir perda de mensagens — ver `docs/diagnostics/guardian-production-results.md` (2026-12-11)
@@ -26,6 +25,7 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [banco] Guardião: eventos guardados por 3 dias (antes 7) — #208, migração `20261211130000_guardian_events_retention_3_days.sql` **aplicada no Supabase em 2026-12-11** (2026-12-11)
 - [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. VACUUM FULL executado em 2026-12-11: tabela 81→22 MB, banco 298→239 MB (2026-12-11)
 - [atendimento] Modo escuro (#204) revertido a pedido; tela de Atendimentos de volta ao visual claro (2026-12-11)
 - [atendimento] Layout novo (#201) revertido a pedido; próximo passo: modo escuro na tela de Atendimentos mantendo a identidade (2026-12-11)
