@@ -82,7 +82,7 @@
   }catch(e){out.replaceChildren(elem('p',e.message||'Falha no teste.'));}finally{btn.disabled=false;}};
  async function load(){if(busy)return;busy=true;$('refresh').disabled=true;$('credit-message').textContent='';
   try{
-   const {data,error}=await db.rpc('ads_performance_report',{p_from:startDay(),p_channel:$('channel').value||null});if(error)throw error;
+   const {data,error}=await db.rpc('ads_performance_report_hostinger',{p_from:startDay(),p_instance:$('channel').value||null});if(error)throw error;
    report=data;const sel=$('channel').value;$('channel').replaceChildren(new Option('Todos os números',''));for(const c of data.channels||[])$('channel').add(new Option(c.name,c.id));$('channel').value=sel;
    renderLeads();renderCosts();
    $('updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
