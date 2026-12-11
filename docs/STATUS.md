@@ -10,6 +10,7 @@
 ## Pendente
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
 - [guardião] Guardião na Saúde do sistema — PR #110 (`feature/guardian-health-panel`) — verificar se foi substituído pela migração `20261205223505_guardian_health_panel.sql`; fechar ou atualizar (2026-12-11)
+- [evolution] Recuperação automática (`CONTACT_GUARDIAN_RECOVERY=1`) ligada só na VPS em 2026-12-11 01:46 BRT (backup `.env.bak-202612110446`); Render (cobranças) segue desligado por escolha da usuária. PR #189 confirmado: leads de anúncio vazios das 23:34 e 01:31 foram recuperados. Próximo: após alguns dias, comparar `placeholder_requested`/`unpersisted_gap` da VPS e decidir se liga no Render (2026-12-11)
 - [guardião] Investigar origem das correlações `decrypt_error` pendentes antes de atribuir perda de mensagens — ver `docs/diagnostics/guardian-production-results.md` (2026-12-11)
 - [infra] Testes de `tests/billing-*`, `meta-*`, `datafy` não rodam no CI; criar `npm test` e chamá-lo no `validate.yml` (2026-12-11)
 - [infra] Adicionar `.nvmrc` e `.gitattributes` (2026-12-11)
