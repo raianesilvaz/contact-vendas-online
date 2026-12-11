@@ -674,7 +674,7 @@ function renderChat() {
  const person=selected;
  const canSend=person.mine===true&&person.cycleStatus==='human';
  const isMetaChat=person.channel==='meta';
- panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&(["waiting","ai"].includes(person.cycleStatus)||(person.canAdminClaim===true&&person.cycleStatus==="human"&&!person.mine))?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila da IA">Devolver para IA</button><button class="btn" disabled>Transferir</button><button class="btn" id="finish" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"}>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
+ panel.innerHTML=`<header class="chat-top"><button class="btn icon mobile-back" id="back-to-list" aria-label="Voltar às conversas" type="button">${icon('back')}</button><div id="chat-avatar"></div><div class="chat-id" id="chat-identity"></div><div class="chat-actions"><button class="btn primary" id="claim" type="button" ${person.cycleId&&(["waiting","ai"].includes(person.cycleStatus)||(person.canAdminClaim===true&&person.cycleStatus==="human"&&!person.mine))?"":"disabled"}>${person.mine?"Assumido":"Assumir"}</button><button class="btn" id="return-ai" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"} title="Devolver à fila da IA">Devolver para IA</button><button class="btn" id="transfer" type="button" ${(person.mine&&person.cycleStatus==="human")||(person.canAdminClaim===true&&person.cycleId)?"":"disabled"} title="Passar a conversa para outra pessoa da equipe">Transferir</button><button class="btn" id="finish" type="button" ${person.mine&&person.cycleStatus==="human"?"":"disabled"}>Finalizar</button></div><button class="btn icon contact-toggle" id="show-info" type="button" aria-label="Dados do contato" aria-controls="details" title="Dados do contato">${icon('person')}</button></header>
  <div class="chat-meta"><span class="meta-conn">${escapeHtml(connectionLabel(person))}</span><span class="steps" id="chat-steps">${stepsMarkup(person)}</span>${windowMarkup(person)}<span class="meta-hint">${canSend?'Envio liberado':'Assuma para responder'}</span></div><div class="messages" id="messages" role="log" aria-label="Mensagens"></div>
  <form class="composer" id="composer" ${canSend?'':'hidden'}><div id="audio-preview" class="recording-bar" hidden><span class="rec-dot" aria-hidden="true"></span><strong>Gravando</strong><span id="record-clock">0:00</span><span class="rec-hint">Clique no ➤ para enviar</span><button type="button" class="btn" id="cancel-audio">Cancelar</button></div><div id="image-preview" class="attach-preview" hidden><img id="pending-image" alt="Prévia" style="max-height:100px;max-width:100%;border-radius:8px"><span id="pending-doc" class="pending-doc" hidden></span><button type="button" class="btn" id="cancel-image">Remover</button></div><div class="compose-tabs" role="tablist" aria-label="Tipo de mensagem"><button type="button" class="ctab" data-mode="reply" role="tab" aria-selected="true">Responder</button><button type="button" class="ctab note" data-mode="note" role="tab" aria-selected="false" ${isMetaChat?'disabled title="A nota interna ainda não está disponível no número oficial"':''}>Nota interna</button>${composeStatusMarkup(person)}</div><div class="compose-box"><div id="qr-pop" class="compose-pop qr-pop" hidden></div><div id="emoji-pop" class="compose-pop emoji-pop" hidden></div><label class="sr" for="draft">Digite uma mensagem</label><textarea id="draft" rows="2" maxlength="2000" placeholder="Digite uma mensagem… use / para respostas rápidas"></textarea></div><div class="compose-line"><input type="file" id="attach-file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv" hidden><button type="button" class="btn icon tool" id="pick-file" title="Anexar imagem ou documento" aria-label="Anexar imagem ou documento"><svg viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7L14 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L15.5 7"/></svg></button><button type="button" class="btn icon tool" id="emoji-btn" title="Emoji" aria-label="Inserir emoji">😊</button><button type="button" class="btn icon tool" id="qr-btn" title="Respostas rápidas" aria-label="Respostas rápidas">⚡</button><button type="button" class="btn icon tool" id="record-audio" title="Gravar áudio" aria-label="Gravar áudio"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><span class="compose-note">Enter envia · Shift+Enter quebra linha</span><button class="btn primary" id="send" type="submit">Enviar</button></div></form><div class="pilot-compose" ${canSend?'hidden':''}><span>Assuma esta conversa para enviar mensagens ao cliente.</span></div>`;
  details.innerHTML=`<header class="details-head"><h2 class="detail-title" id="details-title">Dados do contato</h2><button class="btn icon" id="close-info" type="button" aria-label="Fechar dados do contato">${icon('close')}</button></header>
@@ -728,6 +728,42 @@ function renderChat() {
    activeQueue='mine';resetListLimit();selected=updated;messages=recentByChat[updated.jid]||[];
    renderList();renderChat();notify('Atendimento assumido com sucesso.');
   }catch(error){notify(error.message);button.disabled=false;}
+  finally{refresh();}
+ };
+ $('transfer').onclick=async()=>{
+  if(!((person.mine&&person.cycleStatus==='human')||person.canAdminClaim===true))return;
+  const dialog=document.createElement('dialog');
+  dialog.className='pop finish-modal';
+  dialog.setAttribute('aria-labelledby','transfer-title');
+  dialog.innerHTML='<header class="finish-heading"><span class="finish-icon" aria-hidden="true">⇄</span><div><div class="eyebrow">TRANSFERIR</div><h2 id="transfer-title">Transferir atendimento</h2></div></header><form method="dialog"><div class="finish-body"><p>A conversa passa para a pessoa escolhida e sai da sua lista. Fica registrado em nota interna.</p><div class="finish-label" id="transfer-label">Para quem?</div><div id="transfer-choices" class="finish-choices" role="radiogroup" aria-labelledby="transfer-label"></div><p id="transfer-status" role="status">Carregando equipe…</p></div><footer class="finish-footer"><button class="btn" value="cancel" formnovalidate autofocus>Cancelar</button><button class="btn primary" disabled value="transfer">Transferir</button></footer></form>';
+  document.body.append(dialog);
+  const confirm=dialog.querySelector('[value=transfer]');let target='';
+  const roleName={admin:'Admin',vendedora:'Vendedora',financeiro:'Financeiro',parceiro:'Parceiro'};
+  request('transferTargets',{}).then(rows=>{
+   if(!dialog.isConnected)return;
+   for(const row of rows){
+    const label=document.createElement('label');label.className='finish-choice';
+    const radio=document.createElement('input');radio.type='radio';radio.name='transfer-target';radio.value=row.id;radio.required=true;
+    const text=document.createElement('span');text.textContent=row.name+(roleName[row.role]?' · '+roleName[row.role]:'');
+    radio.onchange=()=>{target=row.id;confirm.disabled=false;};
+    label.append(radio,text);dialog.querySelector('#transfer-choices').append(label);
+   }
+   dialog.querySelector('#transfer-status').textContent=rows.length?'':'Ninguém mais da equipe está habilitado para atendimento.';
+  }).catch(error=>{if(dialog.isConnected)dialog.querySelector('#transfer-status').textContent=error.message;});
+  const approved=await new Promise(resolve=>{
+   dialog.addEventListener('close',()=>resolve(dialog.returnValue==='transfer'),{once:true});
+   dialog.showModal();
+  });
+  dialog.remove();
+  if(!approved||!target)return;
+  const button=$('transfer');if(button)button.disabled=true;
+  try{
+   await request('transfer',{cycleId:person.cycleId,toUserId:target});
+   chatEpoch++;
+   const updated={...person,mine:false,cycleStatus:'human',ownerName:''};
+   threads=threads.map(p=>p.cycleId===person.cycleId?updated:p);
+   selected=updated;renderList();renderChat();notify('Atendimento transferido.');
+  }catch(error){notify(error.message);if(button)button.disabled=false;}
   finally{refresh();}
  };
  $('finish').onclick=async()=>{

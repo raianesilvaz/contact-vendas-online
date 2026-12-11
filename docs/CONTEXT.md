@@ -120,6 +120,10 @@ Arquitetura aprovada:
 
 Eventos deliberadamente removidos da V1 como notificações separadas: venda entrou em análise, venda conectada, venda reprovada, retorno/correção para análise, usuário criado, perfil alterado e conta ativada/desativada.
 
+## Transferência de atendimento
+
+O responsável pela conversa, ou um admin em qualquer conversa aberta, pode transferir para outra pessoa ativa habilitada para atendimento (admin ou `attendance_enabled`). A conversa fica com o novo responsável e, no WhatsApp via Evolution, ganha nota interna "transferido por X para Y". Vale para Evolution e Meta.
+
 ## Realtime das vendas
 
 O sistema usa atualização em tempo real para evitar F5 constante. Alterações devem preservar o trabalho em andamento do usuário e não devem provocar refresh completo da página que faça perder um tratamento de venda aberto.
