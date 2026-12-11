@@ -24,6 +24,9 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [números] Seção "Teste no servidor próprio" renomeada para Hostinger — #199 (2026-12-11)
+- [números] Ordem das seções: Hostinger, Cobranças, Anúncios — #198, merge cf5114c, em produção (2026-12-11)
+- [números] Textos da tela Números reescritos em linguagem simples — #197, merge 74c7a82, em produção (2026-12-11)
 - [infra] Segredos locais protegidos no `.gitignore`, `.dev.vars.example` e `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — #195 (2026-12-10)
 - [infra] Build/validate funcionando no Windows (`fileURLToPath` em `scripts/validate-artifact.mjs`) — #194, merge 42d78b2 (2026-12-10)
 - [docs] Estrutura de memória permanente (CLAUDE.md, STATUS, ARCHITECTURE, WORKFLOW) — #192, merge 0d85750, Cloudflare Workers Builds OK, versão bbcacf8e (2026-12-11)
