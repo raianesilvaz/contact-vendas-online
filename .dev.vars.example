@@ -1,0 +1,26 @@
+# Modelo do .dev.vars usado por `npx wrangler dev` (somente nomes, sem valores reais).
+# Copie para .dev.vars na raiz e preencha. O .dev.vars está no .gitignore: nunca faça commit dele.
+# Valores definidos aqui sobrepõem os "vars" do wrangler.jsonc durante o desenvolvimento local.
+# Veja docs/LOCAL_SETUP.md antes de preencher: por padrão aponte para o Supabase LOCAL, não o de produção.
+
+# Supabase (local: valores mostrados por `npx supabase status`)
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+
+# IA
+OPENAI_API_KEY=
+CONTACT_AI_MODEL=
+
+# Datafy (deixe vazio para desativar envios reais)
+DATAFY_TOKEN=
+DATAFY_WEBHOOK_SECRET=
+
+# Meta
+META_APP_SECRET=
+META_VERIFY_TOKEN=
+
+# Evolution (deixe vazio para não falar com os servidores de produção)
+EVOLUTION_API_KEY=
+EVOLUTION_VPS_URL=
+EVOLUTION_VPS_API_KEY=

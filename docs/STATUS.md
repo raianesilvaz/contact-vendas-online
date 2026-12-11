@@ -5,14 +5,15 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- [infra] `npm run build`/`validate` quebravam no Windows (caminho `/D:/...` via `URL.pathname`); corrigido com `fileURLToPath` em `scripts/validate-artifact.mjs` — branch `claude/validate-windows-paths` — abrir PR e mesclar com autorização (2026-12-10)
+- (nenhum)
 
 ## Pendente
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
 - [guardião] Guardião na Saúde do sistema — PR #110 (`feature/guardian-health-panel`) — verificar se foi substituído pela migração `20261205223505_guardian_health_panel.sql`; fechar ou atualizar (2026-12-11)
 - [guardião] Investigar origem das correlações `decrypt_error` pendentes antes de atribuir perda de mensagens — ver `docs/diagnostics/guardian-production-results.md` (2026-12-11)
 - [infra] Testes de `tests/billing-*`, `meta-*`, `datafy` não rodam no CI; criar `npm test` e chamá-lo no `validate.yml` (2026-12-11)
-- [infra] Incluir `.dev.vars` e `.env` no `.gitignore` da raiz; criar `.dev.vars.example` só com nomes; adicionar `.nvmrc` e `.gitattributes` (2026-12-11)
+- [infra] Adicionar `.nvmrc` e `.gitattributes` (2026-12-11)
+- [infra] Ambiente de testes isolado: tirar URLs fixas de produção (`public/supabase-config.js`, `worker/*`, Render/Evolution/Datafy) para configuração por ambiente; depois Supabase local via Docker (`npx supabase init/start`) e `seed.sql` fictício — ver `docs/LOCAL_SETUP.md` (2026-12-10)
 - [segurança] Remover hostname e caminho de chave da VPS de `services/evolution/vps/README.md` (repositório público) (2026-12-11)
 - [infra] Limpar ~200 branches remotas já mescladas (com autorização) (2026-12-11)
 - [infra] `/deployment-version.json` responde 404 em produção: o build da Cloudflare (Workers Builds) parece não rodar `npm run build`; conferir o comando de build no painel antes de usar esse arquivo para verificar deploys (2026-12-11)
@@ -20,9 +21,11 @@
 - [produto] Decisões em aberto: comissão por indicação, métricas e dashboard de Parceiros — ver `docs/CONTEXT.md`
 
 ## Bloqueado
-- (nenhum)
+- [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [infra] Segredos locais protegidos no `.gitignore`, `.dev.vars.example` e `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — #195 (2026-12-10)
+- [infra] Build/validate funcionando no Windows (`fileURLToPath` em `scripts/validate-artifact.mjs`) — #194, merge 42d78b2 (2026-12-10)
 - [docs] Estrutura de memória permanente (CLAUDE.md, STATUS, ARCHITECTURE, WORKFLOW) — #192, merge 0d85750, Cloudflare Workers Builds OK, versão bbcacf8e (2026-12-11)
 - [evolution] Telefone das conversas por LID sem número — #191 (2026-12-11)
 - [atendimento] "Ver anúncio" abre em nova aba — #187
