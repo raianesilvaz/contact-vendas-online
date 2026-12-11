@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- [ia] IA pede o WhatsApp com DDD quando a conversa por LID chega sem número; o número respondido é gravado como telefone da conversa (`remoteJidAlt` + `contact_details.phone`) — branch `claude/ia-pedir-telefone` — **migração `20261211160000_ai_ask_lid_phone.sql` não aplicada**; aplicar com autorização e mesclar juntos (o Worker funciona sem ela, só não pede/grava) (2026-12-11)
+- [ia] IA pede o WhatsApp com DDD quando a conversa por LID chega sem número; o número respondido é gravado como telefone da conversa (`remoteJidAlt` + `contact_details.phone`) — branch `claude/ia-pedir-telefone` — migração `20261211160000_ai_ask_lid_phone.sql` **aplicada no Supabase em 2026-12-11**, PR #211 mesclado — conferir nas próximas conversas sem número se a IA pede e grava o telefone (2026-12-11)
 - [evolution] Conversas por LID sem telefone nos números da VPS (Isabella 26/46 e Paula 8/21 nos últimos 3 dias; Render quase 100% com telefone). Correção: ouvir `lid-mapping.update` do Baileys e procurar a cada 5 min as conversas sem telefone (antes só ao conectar/histórico) — #210 mesclado; **VPS recompilada em 2026-12-11** (Isabella 26→24 sem telefone logo após); falta rebuild do Render (não urgente); conferir se o número de conversas sem telefone cai. Patch não compilado localmente (sem Docker/Python). Se continuar, o WhatsApp não está informando o número desses contatos (comum em lead de anúncio) (2026-12-11)
 
 ## Pendente
