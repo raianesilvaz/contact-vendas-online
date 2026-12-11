@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- (nenhum)
+- [evolution] Conversas por LID sem telefone nos números da VPS (Isabella 26/46 e Paula 8/21 nos últimos 3 dias; Render quase 100% com telefone). Correção: ouvir `lid-mapping.update` do Baileys e procurar a cada 5 min as conversas sem telefone (antes só ao conectar/histórico) — branch `claude/telefone-lid` — depois do merge, **rebuild manual da VPS** (`docker compose up -d --build` em `services/evolution/vps`) e do Render; conferir se o número de conversas sem telefone cai. Patch não compilado localmente (sem Docker/Python). Se continuar, o WhatsApp não está informando o número desses contatos (comum em lead de anúncio) (2026-12-11)
 
 ## Pendente
 - [render] Números do Render (Cobranca 2 e 3) sem eventos no Guardião desde ~01:30 BRT de 2026-12-11; verificar se o servidor caiu (2026-12-11)
