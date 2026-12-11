@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
+- (nenhum)
 
 ## Pendente
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
@@ -24,6 +24,8 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [infra] Segredos locais protegidos no `.gitignore`, `.dev.vars.example` e `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — #195 (2026-12-10)
+- [infra] Build/validate funcionando no Windows (`fileURLToPath` em `scripts/validate-artifact.mjs`) — #194, merge 42d78b2 (2026-12-10)
 - [docs] Estrutura de memória permanente (CLAUDE.md, STATUS, ARCHITECTURE, WORKFLOW) — #192, merge 0d85750, Cloudflare Workers Builds OK, versão bbcacf8e (2026-12-11)
 - [evolution] Telefone das conversas por LID sem número — #191 (2026-12-11)
 - [atendimento] "Ver anúncio" abre em nova aba — #187
