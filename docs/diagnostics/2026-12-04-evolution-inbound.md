@@ -134,3 +134,7 @@ Autorização: testes isolados do PR #109; preservar versões e não publicar/re
 6. Integrar Saúde do sistema com estados pendente/recuperado/indisponível e trilha de evidências. Só então validar Facebook, Instagram e WhatsApp em linha de homologação.
 
 Nenhuma mensagem do cliente final 7499 foi recuperada ou enviada à IA nesta etapa. Nenhuma versão, sessão, regra de negócio ou configuração de produção foi alterada.
+
+## 10/12/2026 — lead de anúncio sem conteúdo (número Isabella, VPS)
+
+Lead de anúncio às 21:09:59 BRT: o Guardião registrou transport_received + privacy_bootstrap, nenhum upsert e, 60 s depois, unpersisted_gap e bootstrap_without_message. Causa: no Baileys 7.0.0-rc.9 uma mensagem 1:1 que chega ao aparelho vinculado com `<unavailable>` e sem `<enc>` vira stub "Message absent from node" e recebe só ack, antes de messages.upsert. O rc10+ pede o conteúdo ao celular principal (placeholder resend). `contact-unavailable-resend.cjs` (patch-unavailable-resend.py) faz esse pedido sobre a rc.9: só conversas 1:1 de clientes, uma vez por ID, até 30/min, ignora tipos que o próprio WhatsApp exclui e mensagens com mais de 14 dias. Nada é enviado ao cliente. Desligar com CONTACT_AD_PLACEHOLDER=0. Com o Guardião ligado, o pedido aparece como estágio placeholder_requested (e placeholder_skipped com o tipo, quando o WhatsApp marca a mensagem como não reenviável); se o celular não responder, o unpersisted_gap mostra last_stage=placeholder_requested.
