@@ -13,6 +13,7 @@ Sistema interno de vendas, atendimento WhatsApp, IA e cobranças da CONTACT. Rep
 | Mapa de código, integrações, segredos, rotas | `docs/ARCHITECTURE.md` |
 | Publicação, verificação, rollback | `docs/OPERATIONS.md` |
 | Git entre computadores e sessões | `docs/WORKFLOW.md` |
+| Ambiente local, credenciais, ambiente de testes | `docs/LOCAL_SETUP.md` |
 | Datafy / Meta / WhatsApp local | `docs/integrations/*.md` |
 | Evolution (Render/VPS), Guardião | `services/evolution/vps/README.md`, `docs/diagnostics/` |
 | Conector whatsapp-web.js | `services/whatsapp-connector/README.md` |

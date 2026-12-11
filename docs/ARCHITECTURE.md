@@ -28,7 +28,7 @@ OpenAI (IA de atendimento/vendas), Meta WhatsApp Cloud API via Datafy (`docs/int
 ## Configuração e segredos (somente nomes)
 - Públicos em `wrangler.jsonc`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`.
 - Secrets do Worker (Cloudflare): `SUPABASE_SECRET_KEY`, `OPENAI_API_KEY`, `CONTACT_AI_MODEL`, `DATAFY_TOKEN`, `DATAFY_WEBHOOK_SECRET`, `EVOLUTION_API_KEY`, `EVOLUTION_VPS_URL`, `EVOLUTION_VPS_API_KEY`, `META_VERIFY_TOKEN`, `META_APP_SECRET`.
-- Local: `npx wrangler dev` lê `.dev.vars` (não versionar). Serviços: `.env.example` em cada `services/*`.
+- Local: `npx wrangler dev` lê `.dev.vars` (modelo `.dev.vars.example`, não versionar). Serviços: `.env.example` em cada `services/*`. URLs de produção ainda fixas no código (frontend e parte do Worker): ver `docs/LOCAL_SETUP.md`.
 
 ## Testes
 Sem `npm test` ainda; rodar por área com `node --test`:

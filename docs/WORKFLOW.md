@@ -28,6 +28,6 @@ Depois: ler `docs/STATUS.md` e escolher o item. O `CLAUDE.md` é carregado autom
 - **Merge na `main` publica em produção.** Nunca mesclar sem autorização; não mesclar dois PRs em sequência sem conferir o deploy do primeiro.
 - **Dois computadores na mesma branch:** sempre `git pull` antes de editar; evite trabalhar a mesma branch em paralelo. Não use `git push --force` (use `--force-with-lease` só na própria branch).
 - **Migrações:** use timestamp completo (`AAAAMMDDHHMMSS_nome.sql`) para não colidir entre sessões; registre aplicação no PR e no `STATUS.md`.
-- **Segredos:** ficam só em `.dev.vars`/`.env` locais e nos secrets da Cloudflare/Render/VPS. Nunca em commits, docs ou chats.
+- **Segredos:** ficam só em `.dev.vars`/`.env` locais e nos secrets da Cloudflare/Render/VPS. Nunca em commits, docs ou chats. Configuração por computador: `docs/LOCAL_SETUP.md`.
 - **Windows x Linux:** Node 22+; configure `git config core.autocrlf input` no Windows para evitar diffs de fim de linha.
 - **Conflitos frequentes** em `public/atendimentos.js` e nas funções de snapshot: faça PRs pequenos e rebase cedo.
