@@ -24,6 +24,10 @@ Depois: ler `docs/STATUS.md` e escolher o item. O `CLAUDE.md` é carregado autom
 2. `git add -A && git commit -m "Área: descrição"` e `git push -u origin <branch>`.
 3. Sessões cloud: o container é descartado; o que não foi enviado é perdido.
 
+## Sincronização automática (Windows)
+
+No computador principal, a tarefa agendada "CONTACT - Sincronização automática GitHub" roda às 09:00, 15:00 e 18:00: faz `git fetch origin` e só executa `git pull --ff-only` se a branch atual for `main`, sem alterações, sem commits locais e sem operação Git em andamento. Nunca troca de branch, nem faz reset, stash, commit ou push. Script e logs ficam fora do repositório, em `%USERPROFILE%\ContactSync`. Registro completo na Central de Automações (documento no Claude).
+
 ## Riscos e como evitar
 - **Merge na `main` publica em produção.** Nunca mesclar sem autorização; não mesclar dois PRs em sequência sem conferir o deploy do primeiro.
 - **Dois computadores na mesma branch:** sempre `git pull` antes de editar; evite trabalhar a mesma branch em paralelo. Não use `git push --force` (use `--force-with-lease` só na própria branch).
