@@ -2,7 +2,7 @@
 // Monitor only: inserts minimized telemetry into a private schema. No business writes.
 const {randomUUID}=require('node:crypto');
 const PROCESS_ID=randomUUID(),collectors=new WeakMap();
-const STAGES=new Set(['runtime_versions','transport_received','privacy_bootstrap','upsert_received','handler_entered','decrypt_error','filtered','duplicate','persisted','persistence_error','persistence_disabled','history_received','message_update','original_absent','original_check_error','unpersisted_gap','bootstrap_without_message','heartbeat','diagnostic_capacity']);
+const STAGES=new Set(['runtime_versions','transport_received','privacy_bootstrap','upsert_received','handler_entered','decrypt_error','filtered','duplicate','persisted','persistence_error','persistence_disabled','history_received','message_update','original_absent','original_check_error','unpersisted_gap','bootstrap_without_message','heartbeat','diagnostic_capacity','placeholder_requested']);
 const INSERT=`INSERT INTO contact_guardian.events(event_id,instance_id,process_id,observed_at,stage,message_id,jid_kind,from_me,metadata) SELECT (v->>'event_id')::uuid,v->>'instance_id',v->>'process_id',(v->>'at')::timestamptz,v->>'stage',v->>'message_id',v->>'jid_kind',(v->>'from_me')::boolean,v->'metadata' FROM jsonb_array_elements($1::jsonb) v ON CONFLICT DO NOTHING`;
 class GuardianCollector{
  constructor({write,maxQueue=2000,emit=line=>console.info(line)}={}){this.write=write;this.maxQueue=maxQueue;this.emit=emit;this.queue=[];this.busy=false;this.dropped=0;}
