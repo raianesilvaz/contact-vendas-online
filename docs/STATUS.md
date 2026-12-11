@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- (nenhum)
+- [atendimento] Imagens "que não abrem" eram mensagens que o cliente apagou para todos (a Evolution grava status EDITED e message=null). Tela passa a mostrar "🚫 Mensagem apagada para todos" — branch `claude/project-thread-5oofg2` — aplicar a migração `20261211140000_attendance_deleted_messages.sql` no Supabase (com ok da Raiane) e mesclar o PR (2026-12-11)
 
 ## Pendente
 - [render] Números do Render (Cobranca 2 e 3) sem eventos no Guardião desde ~01:30 BRT de 2026-12-11; verificar se o servidor caiu (2026-12-11)
@@ -44,4 +44,4 @@
 
 ## Migrações aplicadas fora do CI
 > Registre aqui migração aplicada em produção que ainda não foi mesclada, ou mesclada sem aplicação.
-- (nenhuma conhecida)
+- `20261211140000_attendance_deleted_messages.sql` — ainda NÃO aplicada (aguarda ok)
