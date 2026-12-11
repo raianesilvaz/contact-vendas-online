@@ -22,6 +22,13 @@
 ## Telas principais (`public/`)
 Vendas/BKO (`index.html`, `bko.*`), Atendimentos (`atendimentos.*`), Agentes IA (`agentes-ia.*`), Cobranças/FPD (`cobrancas*`, `billing-*`), Campanhas, Chips/Números, Cobertura (`coverage-*`, dados em `coverage-data/` — não ler), Comissão, Bônus, Contatos, Configurações.
 
+### RPCs de atendimento/anúncios mais usadas (Supabase, `public`)
+- `contact_attendance_queue_snapshot` (lista), `contact_attendance_unread_total` (contador do menu: conversas suas com mensagem nova + aguardando), `contact_attendance_context` (card Venda/cobrança: cobrança do ciclo, depois de ciclos anteriores do mesmo contato, depois telefone incl. `remoteJidAlt`).
+- `contact_attendance_transfer` / `meta_attendance_transfer` + `contact_attendance_transfer_targets` (botão Transferir).
+- `contact_ai_job`: `start` devolve `phoneMissing` (conversa LID sem telefone); `prepare` aceita `customerPhone` e grava `remoteJidAlt` + `contact_details.phone`.
+- `ads_performance_report_hostinger` (tela Desempenho dos anúncios; números `clientName = contact_vps`). `ads_performance_report` (Meta) segue no banco, sem uso na tela.
+- Nome exibido do número: `contact_attendance.number_display_names` (usar sempre no lugar de `evolution."Instance".name`).
+
 ## Integrações externas
 OpenAI (IA de atendimento/vendas), Meta WhatsApp Cloud API via Datafy (`docs/integrations/`), Evolution (números por QR), Supabase.
 

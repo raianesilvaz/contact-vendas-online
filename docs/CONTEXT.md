@@ -124,6 +124,16 @@ Eventos deliberadamente removidos da V1 como notificações separadas: venda ent
 
 O responsável pela conversa, ou um admin em qualquer conversa aberta, pode transferir para outra pessoa ativa habilitada para atendimento (admin ou `attendance_enabled`). A conversa fica com o novo responsável e, no WhatsApp via Evolution, ganha nota interna "transferido por X para Y". Vale para Evolution e Meta.
 
+## Atendimento: contador, card de venda e telefone
+
+- Contador do menu Atendimentos: número de **conversas** que precisam da pessoa (suas com mensagem do cliente não lida + aguardando atendente), não de mensagens.
+- Card "Venda" na conversa: aparece também quando o cliente volta depois de finalizado (venda da cobrança de atendimentos anteriores do mesmo número ou venda com o mesmo telefone).
+- Conversa por LID sem telefone: a IA de vendas pede uma vez o "WhatsApp com DDD"; o celular respondido vira o telefone da conversa.
+
+## Desempenho dos anúncios
+
+Mostra só os números da Hostinger, sem atendimentos de cobrança. Lead = cada atendimento. **Venda** só com venda cadastrada para o telefone do contato (qualquer status, menos cancelada/reprovada, até 30 dias); finalizado como "Venda" sem cadastro = **Venda a confirmar**, fora da conversão. Usa o nome editado do número.
+
 ## Realtime das vendas
 
 O sistema usa atualização em tempo real para evitar F5 constante. Alterações devem preservar o trabalho em andamento do usuário e não devem provocar refresh completo da página que faça perder um tratamento de venda aberto.
