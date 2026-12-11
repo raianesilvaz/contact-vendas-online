@@ -33,9 +33,14 @@
   if(!report.reasons.length)reasons.append(elem('p','Nenhum lead sem venda no período.'));
   renderLeadRows();
  }
+ let leadPage=0;const LEADS_PER_PAGE=10;
  function renderLeadRows(){
   const body=$('lead-rows');body.replaceChildren();const filter=$('outcome').value;
-  const rows=report.leads.filter(l=>!filter||l.outcome===filter);
+  const all=report.leads.filter(l=>!filter||l.outcome===filter).sort((a,b)=>Date.parse(b.opened_at)-Date.parse(a.opened_at));
+  const pages=Math.max(1,Math.ceil(all.length/LEADS_PER_PAGE));leadPage=Math.min(Math.max(leadPage,0),pages-1);
+  const rows=all.slice(leadPage*LEADS_PER_PAGE,(leadPage+1)*LEADS_PER_PAGE);
+  $('lead-page-info').textContent=all.length?'Página '+(leadPage+1)+' de '+pages+' · '+number(all.length)+' leads':'Nenhum lead';
+  $('lead-prev').disabled=leadPage===0;$('lead-next').disabled=leadPage>=pages-1;
   for(const l of rows){
    const tr=elem('tr');tr.append(elem('td',when(l.opened_at)));
    const who=elem('td');who.append(elem('strong',l.name||'Sem nome'),elem('small',phone(l.phone)));tr.append(who);
@@ -80,7 +85,7 @@
     for(const p of t.sample||[])box.append(elem('small',[p.start?new Date(p.start*1000).toLocaleDateString('pt-BR'):'',category[String(p.category||'').toLowerCase()]||p.category||'',p.type||'',number(p.volume)+' msgs','custo '+p.cost].filter(Boolean).join(' · ')));
     if(t.ok&&!t.points&&t.keys?.length)box.append(elem('small','Campos retornados: '+t.keys.join(', ')));out.append(box);}
   }catch(e){out.replaceChildren(elem('p',e.message||'Falha no teste.'));}finally{btn.disabled=false;}};
- async function load(){if(busy)return;busy=true;$('refresh').disabled=true;$('credit-message').textContent='';
+ async function load(){if(busy)return;busy=true;leadPage=0;$('refresh').disabled=true;$('credit-message').textContent='';
   try{
    const {data,error}=await db.rpc('ads_performance_report_hostinger',{p_from:startDay(),p_instance:$('channel').value||null});if(error)throw error;
    report=data;const sel=$('channel').value;$('channel').replaceChildren(new Option('Todos os números',''));for(const c of data.channels||[])$('channel').add(new Option(c.name,c.id));$('channel').value=sel;
@@ -88,6 +93,6 @@
    $('updated').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
   }catch{$('credit-message').textContent='Não foi possível carregar os dados. Tente atualizar novamente.';$('updated').textContent='Falha na atualização';}
   finally{busy=false;$('refresh').disabled=false;}}
- $('refresh').onclick=load;$('period').onchange=load;$('channel').onchange=load;$('outcome').onchange=()=>report&&renderLeadRows();
+ $('refresh').onclick=load;$('period').onchange=load;$('channel').onchange=load;$('outcome').onchange=()=>{leadPage=0;report&&renderLeadRows();};$('lead-prev').onclick=()=>{leadPage--;renderLeadRows();};$('lead-next').onclick=()=>{leadPage++;renderLeadRows();};
  await load();
 })();
