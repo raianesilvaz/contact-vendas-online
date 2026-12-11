@@ -23,7 +23,7 @@
 - [produto] Decisões em aberto: comissão por indicação, métricas e dashboard de Parceiros — ver `docs/CONTEXT.md`
 
 ## Bloqueado
-- [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
+- (nenhum)
 
 ## Concluído recentemente
 - [atendimento] Imagens "que não abrem" eram mensagens que o cliente apagou para todos (Evolution grava status EDITED e message=null); a tela mostra "🚫 Mensagem apagada para todos" — #209, migração `20261211140000_attendance_deleted_messages.sql` **aplicada no Supabase em 2026-12-11**. Mídias apagadas não são recuperáveis (2026-12-11)
