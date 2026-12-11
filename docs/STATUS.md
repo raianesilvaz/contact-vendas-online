@@ -24,7 +24,6 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
-- [atendimento] Layout novo: fila por prioridade (esperando atendente primeiro, com tempo), nome coletado pela IA, etapas em barra, "Assumir e responder", painel com checklist (CPF, idade, e-mail, CEP) e ficha recolhida — PR do branch `claude/atendimento-layout-novo`; rollback: reverter o PR (main anterior 643a336) (2026-12-11)
 - [números] Seção "Anúncios" renomeada para Datafy — #200 (2026-12-11)
 - [números] Seção "Teste no servidor próprio" renomeada para Hostinger — #199 (2026-12-11)
 - [números] Ordem das seções: Hostinger, Cobranças, Anúncios — #198, merge cf5114c, em produção (2026-12-11)
