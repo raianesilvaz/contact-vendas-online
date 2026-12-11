@@ -95,6 +95,26 @@ async function generateBillingReply(job, env, fetchApi, now, onUsage) {
   return result;
 }
 
+// Conversa por LID sem telefone (o WhatsApp não informou o número): a IA pede o WhatsApp com DDD e o número
+// que o cliente responder logo depois desse pedido é gravado como telefone da conversa (banco valida de novo).
+export const PHONE_REQUEST_MARK = 'WhatsApp com DDD';
+export const phoneRequestInstruction = `O WhatsApp não informou o número deste cliente. Uma única vez, junto com a próxima pergunta, peça de forma natural o número de ${PHONE_REQUEST_MARK} para o cadastro, usando exatamente a expressão "${PHONE_REQUEST_MARK}". Não repita o pedido se o cliente não responder.`;
+export function customerPhoneReply(messages) {
+  const list = messages || [];
+  for (let i = list.length - 1; i > 0; i--) {
+    if (list[i]?.direction !== 'in') continue;
+    const asked = list.slice(0, i).reverse().find(m => m?.direction === 'out');
+    if (!asked || !String(asked.body || '').includes(PHONE_REQUEST_MARK)) continue;
+    for (const raw of String(list[i].body || '').match(/(?:\+?55[\s.-]*)?\(?\d{2}\)?[\s.-]*9[\s.-]*\d{4}[\s.-]*\d{4}/g) || []) {
+      if (/^\d{3}\.\d{3}\.\d{3}/.test(raw.trim())) continue; // formato de CPF
+      let d = raw.replace(/\D/g, '');
+      if (d.length === 11) d = '55' + d;
+      if (/^55[1-9][1-9]9\d{8}$/.test(d)) return d;
+    }
+  }
+  return '';
+}
+
 // O resultado do consultar_cep não fica no histórico entre uma resposta e outra: sem isto a IA via só a própria frase
 // ("O CEP é de Birigui") e perguntava a cidade de novo. Consulta o último CEP que o cliente mandou e entrega o endereço pronto.
 export function lastCustomerCep(messages) {
@@ -172,7 +192,8 @@ async function generateSalesReply(job, env, fetchApi, now, onUsage) {
       'Nome, nascimento, CPF, nome da mãe, e-mail e telefones só podem ser preenchidos com valores escritos pelo cliente em mensagens recebidas deste atendimento. Exemplos no prompt, nomes do perfil, respostas anteriores da IA e resumos não comprovam esses dados. Depois da resposta sobre débito automático, solicite a lista de análise de crédito se ela ainda estiver pendente. Nunca deduza nem invente dados para avançar uma etapa.',
       'O resumo interno nunca deve ser incluído na mensagem ao cliente. Use a ferramenta validar_cpf quando exigida.',
       `Tom de voz: ${config.tone || 'Amigável'}.`,
-      config.prompt || '', known.text, config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : '',
+      config.prompt || '', known.text,
+      job.phoneMissing && config.category !== 'Cobrança' && !customerPhoneReply(job.messages) && !(job.messages || []).some(m => m?.direction === 'out' && String(m.body || '').includes(PHONE_REQUEST_MARK)) ? phoneRequestInstruction : '', config.knowledge ? `Conhecimento configurado:\n${config.knowledge}` : '',
       job.transferRecheck || ''
     ].filter(Boolean).join('\n\n'),
     input: job.messages.map(m => ({role: m.direction === 'out' ? 'assistant' : 'user', content: m.body})),
@@ -331,7 +352,8 @@ export async function attendanceAi(request, env, fetchApi = fetch) {
       }
     } else result = await generateAttendanceReply(job, env, fetchApi, new Date(), recordUsage);
     stage = 'job_prepare';
-    const ready = await rpc('prepare', result);
+    const customerPhone = job.phoneMissing ? customerPhoneReply(job.messages) : '';
+    const ready = await rpc('prepare', customerPhone ? {...result, customerPhone} : result);
     if (!ready?.ok) return json({ok: false, cancelled: true});
     // The database performs a final ownership check immediately before this send.
     const server = await evolutionServerFor(env, job.instance, fetchApi);
