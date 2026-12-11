@@ -25,7 +25,7 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
-- [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. Espaço só cai no painel após VACUUM FULL (não executado) (2026-12-11)
+- [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. VACUUM FULL executado em 2026-12-11: tabela 81→22 MB, banco 298→239 MB (2026-12-11)
 - [atendimento] Modo escuro (#204) revertido a pedido; tela de Atendimentos de volta ao visual claro (2026-12-11)
 - [atendimento] Layout novo (#201) revertido a pedido; próximo passo: modo escuro na tela de Atendimentos mantendo a identidade (2026-12-11)
 - [números] Seção "Anúncios" renomeada para Datafy — #200 (2026-12-11)
