@@ -33,6 +33,18 @@ Antes da implementação, inspecionar funções, gatilhos, constraints e uso des
 
 Testar falha de importação sem perder a tabela anterior, contratos não encontrados/ambíguos, persistência após recarregar, edição concorrente e isolamento dos registros originais. Usar ambiente de teste para substituições, nunca apagar dados de produção para testar.
 
+## Retenção de dados no banco
+
+O plano Free do Supabase tem 500 MB (em 2026-12-11: 239 MB). Limpezas automáticas:
+
+| Dados | Retenção | Rotina |
+|---|---|---|
+| `cron.job_run_details` (histórico do pg_cron) | 3 dias | `contact-cron-history-cleanup`, 03:15 BRT (#206) |
+| `contact_guardian.events` | 3 dias | dentro de `contact_guardian.check_monitor()`, a cada 3 min (#208) |
+| `contact_guardian.findings` / `runs` | 7 / 30 dias | idem |
+
+Maiores tabelas sem limpeza: `claro_cep_coverage` (~87 MB, fixa) e `evolution."Message"` (~39 MB, cresce com o uso). Para medir: consulta de `pg_total_relation_size` por tabela (só leitura). Após apagar muitas linhas, o painel só reduz depois de `VACUUM FULL` (trava a tabela; pedir autorização).
+
 ## Limites
 
 As conexões podem expirar ou ser revogadas. Não há garantia de acesso permanente nem monitoramento contínuo configurado. Alterações sensíveis de permissão, emissão de credenciais persistentes e operações destrutivas exigem aprovação específica.

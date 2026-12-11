@@ -25,9 +25,10 @@
 - [produto] Decisões em aberto: comissão por indicação, métricas e dashboard de Parceiros — ver `docs/CONTEXT.md`
 
 ## Bloqueado
-- [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
+- (nenhum)
 
 ## Concluído recentemente
+- [docs] Retenção de dados do banco documentada em `docs/OPERATIONS.md`; sincronização automática do Windows em `docs/WORKFLOW.md` (2026-12-11)
 - [atendimento] Miniatura do anúncio no cartão "Cliente veio de anúncio" (Hostinger/QR): `contact_attendance_context` devolve `adThumb` (JPEG base64 de `externalAdReply.thumbnail`) — #224, migração `20261212100000_attendance_ad_thumbnail.sql` **aplicada no Supabase em 2026-12-11** (52 atendimentos da semana com miniatura). Próximos: boas-vindas/`ref` do anúncio para IA e relatório; `ctwaClid` só após confirmar se a Meta aceita conversão de número não oficial (2026-12-11)
 - [anúncios] Desempenho dos anúncios só com os números da Hostinger (`ads_performance_report_hostinger`; relatório Meta continua no banco, sem uso na tela), sem atendimentos de cobrança, com nome editado do número, "Venda" só com venda cadastrada (menos cancelada/reprovada) e "Venda a confirmar"; aba de custo escondida; lista de leads 10 por página — #217, #218, #219, #220, #221, #222; migrações `20261211200000`, `20261211210000`, `20261211220000`, `20261211230000` **aplicadas no Supabase em 2026-12-11**; paginação conferida pela usuária (2026-12-11)
 - [atendimento] Card "Venda" em novo atendimento do mesmo cliente: usa a venda da cobrança de atendimentos anteriores e o telefone de conversas LID — #216, migração `20261211190000_attendance_context_history.sql` **aplicada em 2026-12-11** (9 de 24 abertas com venda). Venda com telefone diferente do WhatsApp segue sem vínculo (2026-12-11)
@@ -37,8 +38,7 @@
 - [atendimento] Imagens "que não abrem" eram mensagens que o cliente apagou para todos (Evolution grava status EDITED e message=null); a tela mostra "🚫 Mensagem apagada para todos" — #209, migração `20261211140000_attendance_deleted_messages.sql` **aplicada no Supabase em 2026-12-11**. Mídias apagadas não são recuperáveis (2026-12-11)
 - [banco] Guardião: eventos guardados por 3 dias (antes 7) — #208, migração `20261211130000_guardian_events_retention_3_days.sql` **aplicada no Supabase em 2026-12-11** (2026-12-11)
 - [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. VACUUM FULL executado em 2026-12-11: tabela 81→22 MB, banco 298→239 MB (2026-12-11)
-- [atendimento] Modo escuro (#204) revertido a pedido; tela de Atendimentos de volta ao visual claro (2026-12-11)
-- [atendimento] Layout novo (#201) revertido a pedido; próximo passo: modo escuro na tela de Atendimentos mantendo a identidade (2026-12-11)
+- [atendimento] Layout novo (#201) e modo escuro (#204) revertidos a pedido (#203, #205); Atendimentos no visual claro anterior. Conversão automática de cores ficou ruim: refazer só com paleta de referência da usuária (2026-12-11)
 - [números] Seção "Anúncios" renomeada para Datafy — #200 (2026-12-11)
 - [números] Seção "Teste no servidor próprio" renomeada para Hostinger — #199 (2026-12-11)
 - [números] Ordem das seções: Hostinger, Cobranças, Anúncios — #198, merge cf5114c, em produção (2026-12-11)
