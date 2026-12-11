@@ -51,3 +51,14 @@ test('address is masked (no CEP, no house number) and the line disappears when m
  assert.match(billingMessage({...job,address:'Rua A, 10 - Centro - X/SP',agent:{billingReminder:t}}),/📍 Endereço: Rua A, •• - Centro - X\/SP\n/);
  assert.doesNotMatch(billingMessage({...job,agent:{billingReminder:t}}),/Endereço/);
 });
+test('connectionState open is enough; list is not fetched',async()=>{
+ const urls=[];const fake=async(url,o)=>{urls.push(url);if(url.includes('/connectionState/'))return res({instance:{instanceName:job.instance,state:'open'}});if(url.includes('sendText'))return res({key:{id:'r',fromMe:true}});const op=JSON.parse(o.body).p_operation;return res(op==='start'?job:{ok:true})};
+ assert.equal((await billingDispatch(request(),env,fake)).status,200);assert.equal(urls.some(u=>u.includes('fetchInstances')),false);
+});
+test('pre-send failure returns and records the real reason',async()=>{
+ const fails=[];const fake=async(url,o)=>{if(url.includes('/connectionState/'))return res({instance:{state:'close'}});if(url.includes('fetchInstances'))return new Response('err',{status:500});const b=JSON.parse(o.body);if(b.p_operation==='fail')fails.push(b.p_data);return res(b.p_operation==='start'?job:{ok:true})};
+ const r=await billingDispatch(request(),env,fake);const body=await r.json();
+ assert.equal(body.error,'pre_send_failed');assert.equal(body.reason,'connection_check_failed');assert.deepEqual(fails,[{reason:'connection_check_failed'}]);
+ const r2=await billingDispatch(request(),env,async(url,o)=>{if(url.includes('/connectionState/'))return res({instance:{state:'close'}});if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'close'}]);const op=JSON.parse(o.body).p_operation;return res(op==='start'?job:{ok:true})});
+ assert.equal((await r2.json()).reason,'number_disconnected');
+});

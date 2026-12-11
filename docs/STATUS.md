@@ -5,6 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
+- [cobranças] Cobranças automáticas falhando com `pre_send_failed` (100% desde 17h e 9h–11h de 2026-12-11; números conectados e recebendo). Falha na conferência de conexão (`fetchInstances` do Evolution/Render). Correção: conferir só o número (`connectionState`, lista como reserva) e devolver o motivo real em `reason` — branch `claude/cobranca-falha-motivo`. Após o merge: ver `net._http_response.content` das próximas tentativas; se ainda falhar, gravar `reason` em `contact_billing.jobs.error_code` (exige migração) (2026-12-11)
 - [ia] Verificar em produção a IA pedindo o "WhatsApp com DDD" em conversa por LID sem número e gravando o telefone (#211, migração `20261211160000_ai_ask_lid_phone.sql` aplicada). Em 2026-12-11 15h–16h40 BRT: 21 conversas LID na Hostinger, 3 sem telefone, 0 pedidos da IA ainda — conferir `contact_attendance.ai_jobs.response_text` e `contact_details` nas próximas conversas; se a IA não pedir, checar se o agente de Vendas está vinculado a esses números (2026-12-11)
 - [anúncios] Conferir "Venda a confirmar" (6 em 90 dias): cadastrar as vendas ou corrigir o motivo; próximo passo de produto é ligar a venda ao atendimento na criação (venda criada pela conversa grava o ciclo/lead) para não depender do telefone (2026-12-11)
 
