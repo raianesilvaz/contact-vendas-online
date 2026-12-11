@@ -9,7 +9,6 @@
 
 ## Pendente
 - [banco] Guardião sem limpeza: `contact_guardian.events` cresce ~40 mil linhas/dia (31 MB em 6 dias); definir retenção (mínimo 7 dias, usado pela tela de quedas) (2026-12-11)
-- [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias; libera ~60-70 MB) — migração `20261211120000_cron_history_cleanup.sql`, branch `claude/limpeza-historico-cron` — **não aplicada**: aguarda aprovação para aplicar no Supabase e merge (2026-12-11)
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
 - [guardião] Guardião na Saúde do sistema — PR #110 (`feature/guardian-health-panel`) — verificar se foi substituído pela migração `20261205223505_guardian_health_panel.sql`; fechar ou atualizar (2026-12-11)
 - [guardião] Investigar origem das correlações `decrypt_error` pendentes antes de atribuir perda de mensagens — ver `docs/diagnostics/guardian-production-results.md` (2026-12-11)
@@ -26,6 +25,7 @@
 - [infra] Segredos locais e ambiente local: `.gitignore` protege `.dev.vars`/`.env*`, `.dev.vars.example`, `docs/LOCAL_SETUP.md`; varredura sem credenciais versionadas — branch `claude/segredos-ambiente-local` — revisão da usuária, depois commit/PR (2026-12-10)
 
 ## Concluído recentemente
+- [banco] Limpeza diária do histórico do pg_cron (mantém 3 dias, 03:15 BRT) — #206, migração `20261211120000_cron_history_cleanup.sql` **aplicada no Supabase em 2026-12-11**; 1ª execução removeu 328.545 linhas. Espaço só cai no painel após VACUUM FULL (não executado) (2026-12-11)
 - [atendimento] Modo escuro (#204) revertido a pedido; tela de Atendimentos de volta ao visual claro (2026-12-11)
 - [atendimento] Layout novo (#201) revertido a pedido; próximo passo: modo escuro na tela de Atendimentos mantendo a identidade (2026-12-11)
 - [números] Seção "Anúncios" renomeada para Datafy — #200 (2026-12-11)
