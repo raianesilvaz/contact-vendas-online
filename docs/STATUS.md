@@ -5,7 +5,7 @@
 > Mantenha curto: itens concluídos há mais de 30 dias saem daqui (o histórico fica nos PRs).
 
 ## Em andamento
-- (nenhum)
+- [infra] `npm run build`/`validate` quebravam no Windows (caminho `/D:/...` via `URL.pathname`); corrigido com `fileURLToPath` em `scripts/validate-artifact.mjs` — branch `claude/validate-windows-paths` — abrir PR e mesclar com autorização (2026-12-10)
 
 ## Pendente
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
