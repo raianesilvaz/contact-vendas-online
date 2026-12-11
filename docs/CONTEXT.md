@@ -1,6 +1,6 @@
-# CONTACT — Contexto do Projeto
+# CONTACT — Contexto de produto
 
-> Documento de continuidade do desenvolvimento. Deve ser atualizado quando houver mudanças importantes de produto, arquitetura, permissões ou fluxo operacional.
+> Regras de produto, perfis, status e decisões funcionais. Antigo `PROJECT_CONTEXT.md`, conteúdo preservado. Arquitetura técnica: `docs/ARCHITECTURE.md`. Pendências: `docs/STATUS.md`.
 
 ## Objetivo
 

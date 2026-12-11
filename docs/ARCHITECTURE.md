@@ -1,0 +1,44 @@
+# Arquitetura técnica
+
+> Mapa resumido. O código é a fonte da verdade; aqui só o necessário para achar o lugar certo sem ler tudo.
+
+## Componentes
+| Componente | Onde | Hospedagem |
+|---|---|---|
+| Frontend (HTML/CSS/JS puro, sem framework) | `public/` | Cloudflare Workers Static Assets |
+| Worker (API, webhooks, cron a cada minuto) | `worker/cloudflare.js` + módulos em `worker/` | Cloudflare Worker `contact-vendas-online` (`wrangler.jsonc`) |
+| Banco, auth, RLS, Realtime, pg_cron | `supabase/migrations/`, `supabase/functions/` | Supabase `contact-vendas` |
+| Evolution API 2.3.8 + Baileys com patches | `services/evolution/` | Render (`evolution_exchange`) e VPS Hostinger (`contact_vps`) |
+| Conector whatsapp-web.js (BETA) | `services/whatsapp-connector/` | Node separado (local/servidor) |
+
+## Módulos do Worker
+- Atendimento: `attendance-ai.js`, `attendance-send.js`, `attendance-preview.*`, `customer-evidence.js`, `missing-fields.js`, `agent-tools.js`
+- Meta / número oficial (Datafy): `meta-webhook.js`, `meta-ai.js`, `meta-send.js`, `meta-costs.js`, `opus-ogg.js`
+- Evolution: `evolution-connection.js`, `evolution-health.js`, `evolution-servers.js` (descobre se o número está na VPS ou no Render)
+- Cobranças: `billing-dispatch.js`, `billing-test.js`, `collection-handoff.js`
+- IA geral: `contact-ai-help.js`, `ai-usage.js`, `openai-health.js`
+- Rotas que passam pelo Worker antes dos assets: ver `run_worker_first` em `wrangler.jsonc`.
+
+## Telas principais (`public/`)
+Vendas/BKO (`index.html`, `bko.*`), Atendimentos (`atendimentos.*`), Agentes IA (`agentes-ia.*`), Cobranças/FPD (`cobrancas*`, `billing-*`), Campanhas, Chips/Números, Cobertura (`coverage-*`, dados em `coverage-data/` — não ler), Comissão, Bônus, Contatos, Configurações.
+
+## Integrações externas
+OpenAI (IA de atendimento/vendas), Meta WhatsApp Cloud API via Datafy (`docs/integrations/`), Evolution (números por QR), Supabase.
+
+## Configuração e segredos (somente nomes)
+- Públicos em `wrangler.jsonc`: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`.
+- Secrets do Worker (Cloudflare): `SUPABASE_SECRET_KEY`, `OPENAI_API_KEY`, `CONTACT_AI_MODEL`, `DATAFY_TOKEN`, `DATAFY_WEBHOOK_SECRET`, `EVOLUTION_API_KEY`, `EVOLUTION_VPS_URL`, `EVOLUTION_VPS_API_KEY`, `META_VERIFY_TOKEN`, `META_APP_SECRET`.
+- Local: `npx wrangler dev` lê `.dev.vars` (não versionar). Serviços: `.env.example` em cada `services/*`.
+
+## Testes
+Sem `npm test` ainda; rodar por área com `node --test`:
+- Worker/IA: `tests/*.test.js` (ex.: `node --test tests/attendance-ai.test.js`)
+- Frontend/utilitários: `scripts/tests/*.test.mjs`, `scripts/tests/*.test.cjs`
+- Evolution: `services/evolution/test/*.test.cjs`
+- Conector: `services/whatsapp-connector/test/*.test.js`
+- SQL de rollback: `tests/sql/*.sql` (executar só em banco de teste)
+
+CI (`.github/workflows/`): `validate.yml` (build, validate, dry-run em todo PR/push na `main`), `contact-ai-checks.yml` e `evolution-diagnostic-checks.yml` (por caminho alterado).
+
+## Publicação
+Merge na `main` → integração Cloudflare publica automaticamente. Build só gera `public/deployment-version.json`. Detalhes, verificação e rollback: `docs/OPERATIONS.md`.

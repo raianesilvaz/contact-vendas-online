@@ -54,6 +54,8 @@ O Contact Vendas Online reúne o lançamento das vendas, o acompanhamento da ven
 
 A branch `main` está conectada ao Worker `contact-vendas-online`. Novos commits enviados para essa branch iniciam automaticamente uma publicação no Cloudflare.
 
+Documentação de desenvolvimento: `CLAUDE.md` (ponto de partida), `docs/STATUS.md`, `docs/ARCHITECTURE.md`, `docs/CONTEXT.md`, `docs/WORKFLOW.md`.
+
 O conteúdo público fica em `public/`, e o comportamento do Worker está configurado em `worker/cloudflare.js` e `wrangler.jsonc`.
 
 > Os dados reais das vendas e dos usuários permanecem armazenados no Supabase e não fazem parte deste repositório.
