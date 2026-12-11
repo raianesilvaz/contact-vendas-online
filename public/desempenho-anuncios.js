@@ -12,7 +12,7 @@
  const elem=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined&&text!==null)e.textContent=text;if(cls)e.className=cls;return e;};
  const when=v=>v?new Date(v).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'}):'—';
  const phone=v=>{const d=String(v||'').replace(/\D/g,'').replace(/^55/,'');return d.length>=10?'('+d.slice(0,2)+') '+d.slice(2,-4)+'-'+d.slice(-4):(v||'');};
- const outcomeName={sale:'Venda',no_sale:'Não venda',open:'Em atendimento'};
+ const outcomeName={sale:'Venda',pending:'Venda a confirmar',no_sale:'Não venda',open:'Em atendimento'};
  const saleStatus={pendente:'Pendente',em_analise:'Em análise',aguardando_hp:'Aguardando HP',pendente_aceite:'Pendente de aceite',pendente_instalacao:'Pendente de instalação',conectado:'Conectado',aprovada:'Aprovada',reprovada:'Reprovada',agendada:'Agendada',instalada:'Instalada',cancelada:'Cancelada'};
  const category={service:'Serviço',utility:'Utilidade',marketing:'Marketing',authentication:'Autenticação',authentication_international:'Autenticação internacional'};
  const ptype={free_customer_service:'Grátis · resposta em até 24h',free_entry_point:'Grátis · veio de anúncio (72h)',regular:'Cobrada'};
@@ -23,7 +23,7 @@
  $('tab-leads').onclick=()=>tab('leads');$('tab-costs').onclick=()=>tab('costs');
  function renderLeads(){
   const t=report.totals;$('m-leads').textContent=number(t.leads);$('m-leads-sub').textContent=number(t.from_ads)+' vieram de anúncio';
-  $('m-sale').textContent=number(t.sale);const decided=t.sale+t.no_sale;$('m-sale-sub').textContent='Conversão: '+pct(t.sale,decided)+' dos finalizados';
+  $('m-sale').textContent=number(t.sale);const decided=t.sale+t.no_sale;$('m-sale-sub').textContent='Conversão: '+pct(t.sale,decided)+' dos finalizados'+(t.pending?' · '+number(t.pending)+' a confirmar':'');
   $('m-nosale').textContent=number(t.no_sale);$('m-open').textContent=number(t.open);$('m-handoff').textContent=number(t.handoff)+' passaram da IA para a equipe';
   const ads=$('ads-rows');ads.replaceChildren();
   for(const a of report.ads){const tr=elem('tr');tr.append(elem('td',a.title));for(const v of [a.leads,a.sale,a.no_sale,a.open,a.handoff])tr.append(elem('td',number(v)));tr.append(elem('td',pct(a.sale,a.sale+a.no_sale)));ads.append(tr);}
@@ -43,7 +43,7 @@
    const res=elem('td');res.append(elem('span',outcomeName[l.outcome]||l.outcome,'ads-pill ads-'+l.outcome));tr.append(res);
    let detail;
    if(l.sale_protocol)detail='Venda #'+l.sale_protocol+' · '+(saleStatus[l.sale_status]||l.sale_status);
-   else if(l.outcome==='sale')detail=l.reason_name==='Venda'?'Finalizado como Venda (sem venda vinculada)':'Etiqueta Venda';
+   else if(l.outcome==='pending')detail=l.reason_name==='Venda'?'Finalizado como Venda, mas sem venda cadastrada com este telefone':'Etiqueta Venda, mas sem venda cadastrada com este telefone';
    else if(l.outcome==='open')detail=l.handler==='ai'?'Com a IA':'Com a equipe';
    else detail=l.reason;
    const det=elem('td');det.append(elem('span',detail));if(l.sale_protocol&&l.outcome==='no_sale'&&l.reason_name)det.append(elem('small','Motivo da finalização: '+l.reason_name));tr.append(det);
