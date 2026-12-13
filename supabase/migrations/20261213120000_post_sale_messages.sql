@@ -54,6 +54,13 @@ language sql stable set search_path='' as $$
   'billingDays','["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]'::jsonb),p_at)
 $$;
 
+-- Modo de teste: com "Telefones de teste" preenchido no agente, só esses telefones recebem.
+create function contact_post_sale.allowed(p_config jsonb,p_phone text) returns boolean
+language sql immutable set search_path='' as $$
+ select case when coalesce(btrim(p_config->>'postSaleTestPhones'),'')='' then true
+  else p_phone in (select contact_billing.phone(x) from regexp_split_to_table(p_config->>'postSaleTestPhones','[,;\s]+') x) end
+$$;
+
 create function contact_post_sale.pool(p_available boolean default true)
 returns table(instance_id text,instance_name text,agent_id uuid,config jsonb)
 language sql stable set search_path='' as $$
@@ -131,7 +138,7 @@ begin
   where l.at is null or l.at<=now()-make_interval(mins=>gap)+interval '30 seconds'
   order by l.at nulls first,p.instance_id limit 1;
  if not found then return 0; end if;
- select * into c from contact_post_sale.candidates() limit 1;
+ select * into c from contact_post_sale.candidates() x where contact_post_sale.allowed(n.config,x.phone) limit 1;
  if not found then return 0; end if;
  token:=encode(extensions.gen_random_bytes(32),'hex');
  insert into contact_post_sale.sends(sale_id,kind,schedule_key,instance_id,agent_id,phone,token_hash,state,expires_at)
@@ -156,7 +163,8 @@ begin
      return jsonb_build_object('ok',false);
    end if;
    select * into c from contact_post_sale.candidates(j.id)
-    where sale_id=j.sale_id and kind=j.kind and schedule_key=j.schedule_key and phone=j.phone;
+    where sale_id=j.sale_id and kind=j.kind and schedule_key=j.schedule_key and phone=j.phone
+      and contact_post_sale.allowed(n.config,phone);
    if not found then
      update contact_post_sale.sends set state='cancelled',error_code='sale_changed',updated_at=now() where id=j.id;
      return jsonb_build_object('ok',false);
@@ -221,7 +229,7 @@ begin
 end$$;
 
 -- Permissões: funções internas fechadas; tela só via agent_settings (admin); Worker só com token do envio.
-revoke all on function contact_post_sale.skey(date,time,time),contact_post_sale.in_hours(jsonb,timestamptz),
+revoke all on function contact_post_sale.skey(date,time,time),contact_post_sale.in_hours(jsonb,timestamptz),contact_post_sale.allowed(jsonb,text),
  contact_post_sale.pool(boolean),contact_post_sale.candidates(uuid),contact_post_sale.activate(),contact_post_sale.dispatch()
  from public,anon,authenticated;
 grant usage on schema contact_post_sale to anon,authenticated;
