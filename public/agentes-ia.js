@@ -29,7 +29,7 @@ function toolTest(root,t){
 }
 const POST_SALE_KINDS={contract:'Contrato fechado',install_reminder:'Aviso de instalação',welcome:'Boas-vindas'};
 const POST_SALE_STATES={sent:'Enviada',failed:'Falhou',cancelled:'Cancelada',uncertain:'Sem confirmação',queued:'Enviando',processing:'Enviando',sending:'Enviando'};
-function postSaleDefaults(){for(const [k,v] of Object.entries({postSaleEnabled:false,postSaleStart:'08:00',postSaleEnd:'20:00',postSaleInterval:'2',
+function postSaleDefaults(){for(const [k,v] of Object.entries({postSaleEnabled:false,postSaleStart:'06:00',postSaleEnd:'18:00',postSaleInterval:'2',
  postSaleContract:'Olá, [NOME]! 😊 Seu pedido [OPERADORA] foi confirmado!\n\nContrato: [CONTRATO]\nInstalação agendada para [DATA], no período [HORARIO].\n\nQualquer dúvida, estamos à disposição.',
  postSaleReminder:'Olá, [NOME]! Hoje é o dia da sua instalação [OPERADORA] 🛠️\n\nO técnico vai até você no período [HORARIO]. Por favor, garanta que haja alguém maior de idade em casa para recebê-lo.',
  postSaleWelcome:'Seja bem-vindo(a), [NOME]! 🎉 Sua instalação [OPERADORA] foi concluída.\n\nObrigado por escolher a CONTACT. Se precisar de algo, é só chamar!'}))if(draft[k]===undefined)draft[k]=v;}

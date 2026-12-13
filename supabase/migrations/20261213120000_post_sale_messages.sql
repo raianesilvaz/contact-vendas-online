@@ -49,8 +49,8 @@ $$;
 create function contact_post_sale.in_hours(p_config jsonb,p_at timestamptz) returns boolean
 language sql stable set search_path='' as $$
  select contact_billing.in_hours(jsonb_build_object(
-  'start',coalesce(nullif(p_config->>'postSaleStart',''),'08:00'),
-  'end',coalesce(nullif(p_config->>'postSaleEnd',''),'20:00'),
+  'start',coalesce(nullif(p_config->>'postSaleStart',''),'06:00'),
+  'end',coalesce(nullif(p_config->>'postSaleEnd',''),'18:00'),
   'billingDays','["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"]'::jsonb),p_at)
 $$;
 

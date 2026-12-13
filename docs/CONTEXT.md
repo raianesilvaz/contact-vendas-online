@@ -136,7 +136,7 @@ Mostra só os números da Hostinger, sem atendimentos de cobrança. Lead = cada 
 
 ## Pós-venda
 
-Agente da categoria **Pós-venda** (antiga Agendamento) envia, pelos números vinculados a ele (recomendado: número dedicado na Hostinger), 3 mensagens por venda de qualquer operadora: (1) quando a venda tem contrato, data e horário de instalação; (2) 2h antes do início da instalação; (3) quando fica Conectado. Cada mensagem sai uma vez por venda (troca de status não reenvia); mudar data/horário reenvia (1) e (2); cancelada/reprovada sai da fila. Vendas existentes na primeira ativação ficam de fora. Horário de envio padrão 08h–20h. O número de pós-venda não abre conversa em Atendimentos e a IA não responde por ele.
+Agente da categoria **Pós-venda** (antiga Agendamento) envia, pelos números vinculados a ele (recomendado: número dedicado na Hostinger), 3 mensagens por venda de qualquer operadora: (1) quando a venda tem contrato, data e horário de instalação; (2) 2h antes do início da instalação; (3) quando fica Conectado. Cada mensagem sai uma vez por venda (troca de status não reenvia); mudar data/horário reenvia (1) e (2); cancelada/reprovada sai da fila. Vendas existentes na primeira ativação ficam de fora. Horário de envio padrão 06h–18h (Brasília, todos os dias). O número de pós-venda não abre conversa em Atendimentos e a IA não responde por ele.
 
 ## Realtime das vendas
 
