@@ -134,6 +134,10 @@ O responsável pela conversa, ou um admin em qualquer conversa aberta, pode tran
 
 Mostra só os números da Hostinger, sem atendimentos de cobrança. Lead = cada atendimento. **Venda** só com venda cadastrada para o telefone do contato (qualquer status, menos cancelada/reprovada, até 30 dias); finalizado como "Venda" sem cadastro = **Venda a confirmar**, fora da conversão. Usa o nome editado do número.
 
+## Pós-venda
+
+Agente da categoria **Pós-venda** (antiga Agendamento) envia, pelos números vinculados a ele (recomendado: número dedicado na Hostinger), 3 mensagens por venda de qualquer operadora: (1) quando a venda tem contrato, data e horário de instalação; (2) 2h antes do início da instalação; (3) quando fica Conectado. Cada mensagem sai uma vez por venda (troca de status não reenvia); mudar data/horário reenvia (1) e (2); cancelada/reprovada sai da fila. Somente vendas cadastradas a partir de 13/12/2026 entram (anteriores nunca, nem com mudança de data). Campo "Telefones de teste" restringe os envios durante testes. Horário de envio padrão 06h–18h (Brasília, todos os dias). O número de pós-venda não abre conversa em Atendimentos e a IA não responde por ele.
+
 ## Realtime das vendas
 
 O sistema usa atualização em tempo real para evitar F5 constante. Alterações devem preservar o trabalho em andamento do usuário e não devem provocar refresh completo da página que faça perder um tratamento de venda aberto.

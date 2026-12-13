@@ -16,6 +16,7 @@
 - Meta / número oficial (Datafy): `meta-webhook.js`, `meta-ai.js`, `meta-send.js`, `meta-costs.js`, `opus-ogg.js`
 - Evolution: `evolution-connection.js`, `evolution-health.js`, `evolution-servers.js` (descobre se o número está na VPS ou no Render)
 - Cobranças: `billing-dispatch.js`, `billing-test.js`, `collection-handoff.js`
+- Pós-venda: `post-sale-dispatch.js` (`/api/agents/post-sale/dispatch`); fila no schema `contact_post_sale` (cron `contact-post-sale` a cada minuto, `sends` com uma linha por venda/tipo/agendamento), tela via `contact_post_sale_agent_settings`. Números com agente Pós-venda são ignorados por `contact_attendance.ingest`
 - IA geral: `contact-ai-help.js`, `ai-usage.js`, `openai-health.js`
 - Rotas que passam pelo Worker antes dos assets: ver `run_worker_first` em `wrangler.jsonc`.
 
