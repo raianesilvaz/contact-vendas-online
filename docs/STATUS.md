@@ -12,7 +12,7 @@
 
 
 ## Pendente
-- [cobranças] `contact_billing.candidates` leva ~14 s (a fila `queue` ~15 s; `contact_billing_admin` snapshot ~28 s, acima do limite de 8 s da API → erro 500). A tela Números deixou de depender dele para números que não são de cobrança (branch `claude/numeros-agente-sem-cobranca`). Próximo: otimizar a checagem de atendimento aberto (varre mensagens de todos os ciclos abertos por candidato) (2026-12-13)
+- [cobranças] Fila de cobrança lenta (`contact_billing.candidates` ~14 s; snapshot do painel ~28 s, erro 500 acima de 8 s). Tela Números já não depende dela (#230). Otimização com mesmo resultado (88 linhas, 0 diferenças; 13,6 s → 0,18 s) — branch `claude/cobranca-fila-rapida`, migração `20261213140000_billing_candidates_fast.sql` **não aplicada**. Próximo: aplicar com autorização, mesclar o PR e medir o snapshot do painel (2026-12-13)
 - [render] Rebuild manual do Evolution no Render (Cobranca 2 e 3) para receber o patch do #210; não urgente (lá quase todas as conversas LID já têm telefone). Mensagens desses números chegando normalmente em 2026-12-11 16:35 BRT; conferir se o Guardião voltou a registrar eventos (2026-12-11)
 - [atendimento] 3 vendedoras ativas sem atendimento habilitado não aparecem na transferência; habilitar no perfil se devem atender (2026-12-11)
 - [ia/datafy] IA no número oficial: nova tentativa quando a Datafy retorna 502 — PR #176 (`claude/project-thread-xhb5io`) — revisar se ainda é necessário e decidir merge ou fechamento (2026-12-11)
