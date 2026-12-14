@@ -60,7 +60,7 @@ begin
  return v_count;
 end $$;
 
-create or replace function public.meta_attendance_followup_due(p_limit integer) returns jsonb
+create or replace function public.meta_attendance_followup_due(p_limit integer default 5) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare r record; v_delays integer[]; v_slot integer; v_time text; v_out jsonb := '[]'::jsonb; v_id uuid; v_history jsonb;
         v_days text[] := array['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
