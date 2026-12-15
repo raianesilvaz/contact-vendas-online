@@ -27,7 +27,7 @@
 
   const isAdmin = () => window.currentUser?.profile?.role === 'admin';
   const esc = v => escapeHtml(v);
-  const since = s => new Date(s.status_updated_at || s.updated_at || s.created_at).getTime();
+  const since = s => new Date(s.updated_at || s.created_at).getTime();
   const ageLabel = ms => { const d = Math.floor(ms / DAY); if (d >= 1) return d + (d === 1 ? ' dia' : ' dias'); const h = Math.floor(ms / 3600000); return h >= 1 ? h + 'h' : 'agora'; };
   const staleClass = (s) => { if (['conectado', 'reprovada', 'cancelada'].includes(s.status)) return ''; const d = (Date.now() - since(s)) / DAY; return d >= 5 ? 'stale-high' : d >= 2 ? 'stale-mid' : ''; };
 
@@ -36,8 +36,8 @@
     let c = window.countQuery().eq('status', status);
     if (status === 'conectado') {
       const from = new Date(Date.now() - 7 * DAY).toISOString();
-      q = q.gte('status_updated_at', from).order('status_updated_at', { ascending: false });
-      c = c.gte('status_updated_at', from);
+      q = q.gte('updated_at', from).order('updated_at', { ascending: false });
+      c = c.gte('updated_at', from);
     } else if (status === 'reprovada' || status === 'cancelada') {
       const from = new Date(Date.now() - 30 * DAY).toISOString();
       q = q.gte('created_at', from).order('created_at', { ascending: false });
@@ -72,7 +72,7 @@
     const accept = s.acceptance_completed ? '<span class="kb-accept">✓ Aceite</span>' : '';
     const schedule = s.scheduled_installation_date ? `<span class="kb-schedule">Instalação ${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR'))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : '';
     return `<button type="button" class="kb-card ${staleClass(s)} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''}>
-      <span class="kb-top"><span class="kb-operator">${esc(s.operators?.name || 'Operadora')}</span><span class="kb-age" title="Tempo neste status">${ageLabel(Date.now() - since(s))}</span></span>
+      <span class="kb-top"><span class="kb-operator">${esc(s.operators?.name || 'Operadora')}</span><span class="kb-age" title="Sem alteração há">${ageLabel(Date.now() - since(s))}</span></span>
       <strong class="kb-name">${esc(s.customer_name)}${partner}</strong>
       <span class="kb-meta">${esc(s.seller?.full_name || 'Vendedor')} · ${esc(s.plan_name || '')}</span>
       ${contract}${schedule}${accept}
