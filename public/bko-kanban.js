@@ -64,61 +64,130 @@
     renderBoard();
   }
 
-  const LOGOS = ['claro', 'vero', 'desktop', 'alares'];
-  const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-  const SCHEDULE_STATUSES = ['pendente_aceite', 'pendente_instalacao'];
-  // Alerta do cartão: instalação atrasada/hoje nas colunas com agenda; senão, tempo sem alteração.
-  function alertOf(s) {
-    const date = s.scheduled_installation_date;
-    if (SCHEDULE_STATUSES.includes(s.status) && date) {
+  const todayStr = (offset = 0) => { const d = new Date(Date.now() + offset * DAY); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const ANALYSIS = ['pendente', 'em_analise', 'aguardando_hp'];
+  const ANALYSIS_LABELS = { pendente: 'Aguardando', em_analise: 'Em análise', aguardando_hp: 'HP' };
+  // Coluna da venda no quadro: os 3 status de análise ficam juntos.
+  const groupOf = status => ANALYSIS.includes(status) ? 'em_analise' : status;
+  const GROUP_LIMIT = 6;
+  const OPERATOR_COLORS = { claro: '#da291c', vero: '#d92b73', alares: '#753bbd', desktop: '#222', vivo: '#660099', tim: '#004691' };
+  const AVATAR_COLORS = ['#64748b', '#0e7490', '#b45309', '#7c3aed', '#be185d', '#0f766e', '#4d7c0f', '#1d4ed8'];
+  let sellerFilter = '', expanded = new Set(), connectedOpen = false;
+
+  const initials = name => String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  const avatarColor = name => { let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; };
+  const shortName = name => { const p = String(name || '').split(/\s+/).filter(Boolean); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : (p[0] || 'Vendedor'); };
+  function operatorTag(name) {
+    const key = Object.keys(OPERATOR_COLORS).find(k => String(name || '').toLowerCase().includes(k));
+    return `<span class="kb-op" style="background:${key ? OPERATOR_COLORS[key] : '#64748b'}">${esc(String(name || 'Operadora').toUpperCase())}</span>`;
+  }
+  const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  // Texto do tempo à direita do cartão, em linguagem simples.
+  function whenOf(s) {
+    const date = s.scheduled_installation_date, hour = String(s.scheduled_installation_start || '').slice(0, 2);
+    const h = hour ? ` ${Number(hour)}h` : '';
+    if (['pendente_aceite', 'pendente_instalacao'].includes(s.status) && date) {
       const today = todayStr();
-      if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { level: 'late', rank: 0, text: `atrasada ${late}d` }; }
-      if (date === today) return { level: 'today', rank: 1, text: 'hoje' };
+      if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { bucket: 'late', cls: 'red', text: `${late} ${late === 1 ? 'dia' : 'dias'}`, title: `Instalação era ${new Date(date + 'T12:00:00').toLocaleDateString('pt-BR')}` }; }
+      if (date === today) return { bucket: 'today', cls: 'blue', text: `hoje${h}` };
+      const d = new Date(date + 'T12:00:00');
+      const text = date === todayStr(1) ? `amanhã${h}` : `${WEEK[d.getDay()]} ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}${h}`;
+      return { bucket: 'next', cls: 'gray', text };
     }
-    if (['conectado', 'reprovada', 'cancelada'].includes(s.status)) return { level: '', rank: 3, text: '' };
-    const d = (Date.now() - since(s)) / DAY;
-    if (d >= 5) return { level: 'stale-high', rank: 1.5, text: `parada ${Math.floor(d)}d` };
-    if (d >= 2) return { level: 'stale-mid', rank: 2, text: `parada ${Math.floor(d)}d` };
-    return { level: '', rank: 3, text: '' };
-  }
-  function sortItems(items) {
-    return items.map(s => [s, alertOf(s)]).sort((a, b) => a[1].rank - b[1].rank || String(a[0].scheduled_installation_date || '9999').localeCompare(String(b[0].scheduled_installation_date || '9999'))).map(x => x[0]);
-  }
-  function operatorMark(name) {
-    const key = LOGOS.find(k => String(name || '').toLowerCase().includes(k));
-    return key ? `<img class="kb-logo" src="operator-logos/${key}.svg" alt="${esc(name)}" width="46" height="18">` : `<span class="kb-operator">${esc(name || 'Operadora')}</span>`;
+    const days = Math.floor((Date.now() - since(s)) / DAY);
+    if (s.status === 'conectado') return { bucket: 'next', cls: 'gray', text: ageLabel(Date.now() - since(s)) };
+    return { bucket: days >= 2 ? 'late' : 'next', cls: days >= 5 ? 'red' : days >= 2 ? 'amber' : 'gray', text: days >= 1 ? `parada ${days}d` : ageLabel(Date.now() - since(s)), title: 'Sem alteração há' };
   }
 
   function card(s) {
     const isPending = pending && pending.id === s.id;
-    const alert = alertOf(s);
-    const partner = s.origin === 'parceiro' ? '<span class="kb-partner" title="Venda de parceiro">P</span>' : '';
-    const accept = s.acceptance_completed ? '<span class="kb-accept" title="Aceite realizado" aria-label="Aceite realizado">✓</span>' : '';
-    const date = s.scheduled_installation_date ? `<span class="kb-schedule">📅 ${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : `<span class="kb-schedule kb-muted">${ageLabel(Date.now() - since(s))}</span>`;
-    const badge = alert.text ? `<span class="kb-alert kb-alert-${alert.level}">${esc(alert.text)}</span>` : '';
-    return `<div role="button" tabindex="0" class="kb-card kb-${alert.level || 'ok'} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''} title="${esc(s.customer_name)}${s.contract_number ? ' · Contrato ' + esc(s.contract_number) : ''}">
-      <span class="kb-row1"><strong class="kb-name">${esc(s.customer_name)}</strong>${accept}${partner}<span class="kb-operator">${esc(s.operators?.name || '')}</span></span>
-      <span class="kb-meta">${esc(s.seller?.full_name || 'Vendedor')} · ${esc(s.plan_name || '')}</span>
-      <span class="kb-row3">${date}${badge}</span>
-      ${isPending ? '<span class="kb-pending-note">Aguardando salvar…</span>' : ''}
+    const when = whenOf(s);
+    const seller = s.seller?.full_name || 'Vendedor';
+    const accept = s.acceptance_completed ? ' <span class="kb-ok" title="Aceite realizado">✓</span>' : '';
+    const partner = s.origin === 'parceiro' ? ' · Parceiro' : '';
+    const sub = ANALYSIS.includes(s.status) ? ` · ${ANALYSIS_LABELS[s.status]}` : '';
+    return `<div role="button" tabindex="0" class="kb-card kb-when-${when.cls} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''} title="${esc(s.customer_name)}${s.contract_number ? ' · Contrato ' + esc(s.contract_number) : ''}">
+      <span class="kb-av" style="background:${avatarColor(seller)}" title="${esc(seller)}">${esc(initials(seller))}</span>
+      <strong class="kb-name">${esc(s.customer_name)}${accept}</strong>${operatorTag(s.operators?.name)}
+      <span class="kb-sub">${esc(s.plan_name || '')} · ${esc(shortName(seller))}${partner}${sub}</span><span class="kb-when kb-${when.cls}" ${when.title ? `title="${esc(when.title)}"` : ''}>${isPending ? 'salvar…' : esc(when.text)}</span>
     </div>`;
   }
 
-  function column([status, label], closed = false) {
-    let items = sortItems((board[status] || []).filter(s => !(pending && pending.id === s.id)));
-    if (pending && pending.to === status) { const s = sales.find(x => x.id === pending.id); if (s) items = [s, ...items]; }
-    const total = counts[status] ?? items.length;
-    const alerts = items.filter(s => ['late', 'stale-high'].includes(alertOf(s).level)).length;
-    const alertsLabel = alerts ? `<em class="kb-col-alerts">${alerts} ${SCHEDULE_STATUSES.includes(status) ? (alerts === 1 ? 'atrasada' : 'atrasadas') : (alerts === 1 ? 'parada' : 'paradas')}</em>` : '';
-    const more = total > (board[status] || []).length ? `<p class="kb-more">Mostrando ${(board[status] || []).length} de ${total}. Use a busca ou os filtros para ver as demais.</p>` : '';
-    const hint = status === 'conectado' ? '<small>últimos 7 dias</small>' : closed ? '<small>últimos 30 dias</small>' : '';
-    const empty = !items.length && !closed;
-    return `<div class="kb-column ${empty ? 'kb-col-empty' : ''}" data-status="${status}" title="${empty ? esc(label) + ' — nenhuma venda' : ''}"><header><span class="kb-col-title">${label}</span><b>${total}</b>${alertsLabel}${hint}</header><div class="kb-list">${items.map(card).join('') || '<p class="kb-empty">Nenhuma venda</p>'}${more}</div></div>`;
+  // Vendas de uma coluna, com filtro de vendedor e a venda arrastada (ainda não salva) no destino.
+  function itemsOf(group) {
+    let items = Object.entries(board).filter(([st]) => groupOf(st) === group).flatMap(([, rows]) => rows);
+    if (sellerFilter) items = items.filter(s => (s.seller?.full_name || '') === sellerFilter);
+    items = items.filter(s => !(pending && pending.id === s.id));
+    if (pending && groupOf(pending.to) === group) { const s = sales.find(x => x.id === pending.id); if (s) items.unshift(s); }
+    return items;
   }
+  const byDate = (a, b) => String(a.scheduled_installation_date || '9999').localeCompare(String(b.scheduled_installation_date || '9999')) || String(a.scheduled_installation_start || '').localeCompare(String(b.scheduled_installation_start || ''));
+  function bucketed(items) {
+    const out = { late: [], today: [], next: [] };
+    items.forEach(s => out[whenOf(s).bucket].push(s));
+    out.late.sort(byDate); out.today.sort(byDate); out.next.sort(byDate);
+    return out;
+  }
+  function groupBlock(key, title, cls, items, emptyText) {
+    const open = expanded.has(key), shown = open ? items : items.slice(0, GROUP_LIMIT), rest = items.length - shown.length;
+    return `<div class="kb-group"><div class="kb-group-title ${cls}"><span>${title}</span><span>${items.length}</span></div>
+      ${shown.map(card).join('') || (emptyText ? `<p class="kb-empty">${emptyText}</p>` : '')}
+      ${rest > 0 ? `<button type="button" class="kb-more-btn" data-expand="${key}">+ ${rest} ${title.toLowerCase().split(' —')[0]}</button>` : open && items.length > GROUP_LIMIT ? `<button type="button" class="kb-more-btn" data-expand="${key}">Mostrar menos</button>` : ''}
+    </div>`;
+  }
+  const limitNote = statuses => { const loaded = statuses.reduce((n, st) => n + (board[st] || []).length, 0), total = statuses.reduce((n, st) => n + (counts[st] || 0), 0); return total > loaded ? `<p class="kb-more">Carregadas ${loaded} de ${total}. Use a busca ou os filtros para ver as demais.</p>` : ''; };
+  const colTotal = statuses => sellerFilter ? itemsOf(groupOf(statuses[0])).length : statuses.reduce((n, st) => n + (counts[st] || 0), 0);
 
   function renderBoard() {
-    host.innerHTML = `<div class="kb-board">${COLUMNS.map(c => column(c)).join('')}</div>
-      <div class="kb-closed ${closedOpen ? 'open' : ''}"><button type="button" class="kb-closed-toggle" aria-expanded="${closedOpen}">${closedOpen ? '▾' : '▸'} Reprovados (${counts.reprovada ?? 0}) e Cancelados (${counts.cancelada ?? 0})</button>${closedOpen ? `<div class="kb-board kb-board-closed">${CLOSED.map(c => column(c, true)).join('')}</div>` : ''}</div>`;
+    const analysis = itemsOf('em_analise'), aceite = bucketed(itemsOf('pendente_aceite')), inst = bucketed(itemsOf('pendente_instalacao')), connected = itemsOf('conectado');
+    const lateTotal = aceite.late.length + inst.late.length, todayTotal = aceite.today.length + inst.today.length;
+    const analysisStale = analysis.filter(s => whenOf(s).bucket === 'late').sort((a, b) => since(a) - since(b)), analysisNew = analysis.filter(s => whenOf(s).bucket !== 'late').sort((a, b) => since(a) - since(b));
+    const today = todayStr(), yesterday = todayStr(-1), localDay = s => { const d = new Date(since(s)); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+    const connToday = connected.filter(s => localDay(s) === today).length, connYesterday = connected.filter(s => localDay(s) === yesterday).length;
+    const sellers = [...new Set(Object.values(board).flat().map(s => s.seller?.full_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const stage = (target, color, n, label, small) => `<button type="button" class="kb-stage" data-goto="${target}"><span class="kb-dot" style="background:${color}"></span><b>${n}</b><span>${label}${small ? `<small>${small}</small>` : ''}</span></button>`;
+
+    host.innerHTML = `
+      <div class="kb-funnel">
+        ${stage('em_analise', '#e0a106', colTotal(ANALYSIS), 'Em análise', 'análise · HP')}
+        ${stage('pendente_aceite', '#2f6fdf', colTotal(['pendente_aceite']), 'Aceite pendente')}
+        ${stage('pendente_instalacao', '#7c3aed', colTotal(['pendente_instalacao']), 'Pendente de instalação')}
+        ${stage('conectado', '#12965a', colTotal(['conectado']), 'Conectado', 'últimos 7 dias')}
+      </div>
+      <div class="kb-alertbar">
+        ${lateTotal ? `<button type="button" class="kb-chip red" data-goto="pendente_instalacao">⚠ ${lateTotal} ${lateTotal === 1 ? 'instalação atrasada' : 'instalações atrasadas'}</button>` : '<span class="kb-chip green">✓ Nenhuma instalação atrasada</span>'}
+        <span class="kb-chip blue">📅 ${todayTotal} ${todayTotal === 1 ? 'instala' : 'instalam'} hoje</span>
+        <label class="kb-chip gray kb-seller">Vendedor: <select id="kbSeller" aria-label="Filtrar por vendedor"><option value="">todos</option>${sellers.map(n => `<option ${n === sellerFilter ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      </div>
+      <div class="kb-board">
+        <div class="kb-column" data-status="em_analise" data-group="em_analise">
+          <header><span class="kb-dot" style="background:#e0a106"></span>Em análise<b>${colTotal(ANALYSIS)}</b></header>
+          <div class="kb-substatus">${ANALYSIS.map(st => `<span>${ANALYSIS_LABELS[st]} ${sellerFilter ? analysis.filter(s => s.status === st).length : (counts[st] || 0)}</span>`).join('')}</div>
+          <div class="kb-body">${analysis.length ? groupBlock('an-late', 'Paradas há 2+ dias', 'red', analysisStale) + groupBlock('an-new', 'Recentes', '', analysisNew) : '<p class="kb-empty kb-done">Fila em dia ✓</p>'}${limitNote(ANALYSIS)}</div>
+        </div>
+        <div class="kb-column" data-status="pendente_aceite" data-group="pendente_aceite">
+          <header><span class="kb-dot" style="background:#2f6fdf"></span>Aceite pendente<b>${colTotal(['pendente_aceite'])}</b></header>
+          <div class="kb-body">${aceite.late.length ? groupBlock('ac-late', 'Instalação atrasada', 'red', aceite.late) : ''}${groupBlock('ac-today', 'Instala hoje', 'blue', aceite.today, '')}${groupBlock('ac-next', 'Próximos dias', '', aceite.next, 'Nenhuma venda')}${limitNote(['pendente_aceite'])}</div>
+        </div>
+        <div class="kb-column kb-wide" data-status="pendente_instalacao" data-group="pendente_instalacao">
+          <header><span class="kb-dot" style="background:#7c3aed"></span>Pendente de instalação<b>${colTotal(['pendente_instalacao'])}</b></header>
+          <div class="kb-body kb-split">
+            <div>${groupBlock('in-late', 'Atrasadas — cobrar operadora', 'red', inst.late, 'Nenhuma atrasada ✓')}</div>
+            <div>${groupBlock('in-today', 'Hoje', 'blue', inst.today, 'Nenhuma instalação hoje')}${groupBlock('in-next', 'Próximos dias', '', inst.next, 'Nenhuma agendada')}</div>
+          </div>${limitNote(['pendente_instalacao'])}
+        </div>
+        <div class="kb-column kb-narrow" data-status="conectado" data-group="conectado">
+          <header><span class="kb-dot" style="background:#12965a"></span>Conectado<b>${colTotal(['conectado'])}</b></header>
+          <div class="kb-body">
+            <div class="kb-summary"><small>últimos 7 dias</small><strong>${colTotal(['conectado'])}</strong><small>Hoje: ${connToday} · Ontem: ${connYesterday}</small></div>
+            <button type="button" class="kb-more-btn" data-connected>${connectedOpen ? 'Esconder lista ▴' : 'Ver lista ▾'}</button>
+            ${connectedOpen ? connected.map(card).join('') : ''}
+          </div>
+        </div>
+      </div>
+      <div class="kb-closed"><button type="button" class="kb-closed-toggle" aria-expanded="${closedOpen}">${closedOpen ? '▾' : '▸'} Reprovados (${counts.reprovada ?? 0}) e Cancelados (${counts.cancelada ?? 0}) — últimos 30 dias</button>
+        ${closedOpen ? `<div class="kb-board kb-board-closed">${CLOSED.map(([st, label]) => `<div class="kb-column" data-status="${st}" data-group="${st}"><header><span class="kb-dot" style="background:#d92d20"></span>${label}<b>${counts[st] || 0}</b></header><div class="kb-body">${itemsOf(st).map(card).join('') || '<p class="kb-empty">Nenhuma venda</p>'}</div></div>`).join('')}</div>` : ''}
+      </div>`;
   }
 
   function setMode(next) {
@@ -147,6 +216,16 @@
 
   host.addEventListener('click', e => {
     if (e.target.closest('.kb-closed-toggle')) { closedOpen = !closedOpen; renderBoard(); return; }
+    const exp = e.target.closest('[data-expand]');
+    if (exp) { const k = exp.dataset.expand; expanded.has(k) ? expanded.delete(k) : expanded.add(k); renderBoard(); return; }
+    if (e.target.closest('[data-connected]')) { connectedOpen = !connectedOpen; renderBoard(); return; }
+    const go = e.target.closest('[data-goto]');
+    if (go) {
+      const col = host.querySelector(`.kb-column[data-group="${go.dataset.goto}"]`);
+      if (col) { col.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); col.classList.remove('kb-flash'); void col.offsetWidth; col.classList.add('kb-flash'); }
+      return;
+    }
+    if (e.target.closest('.kb-seller')) return;
     const copy = e.target.closest('[data-copy]');
     if (copy) { e.stopPropagation(); copyText(copy); return; }
     const c = e.target.closest('.kb-card');
@@ -163,11 +242,13 @@
     navigator.clipboard?.writeText(el.dataset.copy).then(() => { el.textContent = '✓'; setTimeout(() => { el.textContent = '⧉'; }, 1200); }, () => {});
   }
 
+  host.addEventListener('change', e => { if (e.target.id === 'kbSeller') { sellerFilter = e.target.value; renderBoard(); } });
+
   let dragId = null, dragFrom = null;
   host.addEventListener('dragstart', e => {
     const c = e.target.closest('.kb-card');
     if (!c || !isAdmin()) { e.preventDefault(); return; }
-    dragId = c.dataset.id; dragFrom = c.closest('.kb-column')?.dataset.status;
+    dragId = c.dataset.id; dragFrom = sales.find(s => s.id === dragId)?.status || c.closest('.kb-column')?.dataset.status;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', dragId);
     c.classList.add('kb-dragging');
@@ -175,7 +256,7 @@
   host.addEventListener('dragend', e => { e.target.closest?.('.kb-card')?.classList.remove('kb-dragging'); host.querySelectorAll('.kb-drop').forEach(x => x.classList.remove('kb-drop')); });
   host.addEventListener('dragover', e => {
     const col = e.target.closest('.kb-column');
-    if (!col || !dragId || col.dataset.status === dragFrom) return;
+    if (!col || !dragId || col.dataset.group === groupOf(dragFrom)) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'move';
     host.querySelectorAll('.kb-drop').forEach(x => x !== col && x.classList.remove('kb-drop'));
     col.classList.add('kb-drop');
@@ -184,7 +265,7 @@
   host.addEventListener('drop', e => {
     const col = e.target.closest('.kb-column');
     const id = dragId, from = dragFrom; dragId = null; dragFrom = null;
-    if (!col || !id || col.dataset.status === from || !isAdmin()) return;
+    if (!col || !id || col.dataset.group === groupOf(from) || !isAdmin()) return;
     e.preventDefault();
     startMove(id, from, col.dataset.status);
   });
