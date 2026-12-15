@@ -72,13 +72,13 @@
     const date = s.scheduled_installation_date;
     if (SCHEDULE_STATUSES.includes(s.status) && date) {
       const today = todayStr();
-      if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { level: 'late', rank: 0, text: `Instalação atrasada · ${late} ${late === 1 ? 'dia' : 'dias'}` }; }
-      if (date === today) return { level: 'today', rank: 1, text: `Instala hoje ${String(s.scheduled_installation_start || '').slice(0, 5)}`.trim() };
+      if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { level: 'late', rank: 0, text: `atrasada ${late}d` }; }
+      if (date === today) return { level: 'today', rank: 1, text: 'hoje' };
     }
     if (['conectado', 'reprovada', 'cancelada'].includes(s.status)) return { level: '', rank: 3, text: '' };
     const d = (Date.now() - since(s)) / DAY;
-    if (d >= 5) return { level: 'stale-high', rank: 1.5, text: `Parada há ${Math.floor(d)} dias` };
-    if (d >= 2) return { level: 'stale-mid', rank: 2, text: `Parada há ${Math.floor(d)} dias` };
+    if (d >= 5) return { level: 'stale-high', rank: 1.5, text: `parada ${Math.floor(d)}d` };
+    if (d >= 2) return { level: 'stale-mid', rank: 2, text: `parada ${Math.floor(d)}d` };
     return { level: '', rank: 3, text: '' };
   }
   function sortItems(items) {
@@ -92,17 +92,14 @@
   function card(s) {
     const isPending = pending && pending.id === s.id;
     const alert = alertOf(s);
-    const partner = s.origin === 'parceiro' ? '<span class="partner-origin-badge">Parceiro</span>' : '';
+    const partner = s.origin === 'parceiro' ? '<span class="kb-partner" title="Venda de parceiro">P</span>' : '';
     const accept = s.acceptance_completed ? '<span class="kb-accept" title="Aceite realizado" aria-label="Aceite realizado">✓</span>' : '';
-    const date = s.scheduled_installation_date ? `<span class="kb-schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : '';
-    const contract = s.contract_number ? `<span class="kb-contract">Contrato ${esc(s.contract_number)}<span class="kb-copy" role="button" tabindex="0" data-copy="${esc(s.contract_number)}" title="Copiar contrato" aria-label="Copiar contrato">⧉</span></span>` : '';
+    const date = s.scheduled_installation_date ? `<span class="kb-schedule">📅 ${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : `<span class="kb-schedule kb-muted">${ageLabel(Date.now() - since(s))}</span>`;
     const badge = alert.text ? `<span class="kb-alert kb-alert-${alert.level}">${esc(alert.text)}</span>` : '';
-    return `<div role="button" tabindex="0" class="kb-card kb-${alert.level || 'ok'} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''}>
-      <span class="kb-top">${operatorMark(s.operators?.name)}<span class="kb-age" title="Sem alteração há">${ageLabel(Date.now() - since(s))}</span></span>
-      <strong class="kb-name">${esc(s.customer_name)}${accept}${partner}</strong>
+    return `<div role="button" tabindex="0" class="kb-card kb-${alert.level || 'ok'} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''} title="${esc(s.customer_name)}${s.contract_number ? ' · Contrato ' + esc(s.contract_number) : ''}">
+      <span class="kb-row1"><strong class="kb-name">${esc(s.customer_name)}</strong>${accept}${partner}<span class="kb-operator">${esc(s.operators?.name || '')}</span></span>
       <span class="kb-meta">${esc(s.seller?.full_name || 'Vendedor')} · ${esc(s.plan_name || '')}</span>
-      ${badge}
-      ${date || contract ? `<span class="kb-foot">${date}${contract}</span>` : ''}
+      <span class="kb-row3">${date}${badge}</span>
       ${isPending ? '<span class="kb-pending-note">Aguardando salvar…</span>' : ''}
     </div>`;
   }
