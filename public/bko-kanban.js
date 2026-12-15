@@ -61,7 +61,29 @@
     const open = selectedId && sales.find(s => s.id === selectedId);
     if (open && !merged.some(s => s.id === open.id)) merged.push(open);
     sales = merged;
+    await loadAcceptStart(ticket);
+    if (ticket !== loading || mode !== 'kanban') return;
     renderBoard();
+  }
+
+  // Prazo do aceite: 48h a partir da última entrada em "Aceite pendente" (sale_history).
+  const ACCEPT_HOURS = 48;
+  let acceptStart = {};
+  async function loadAcceptStart(ticket) {
+    const ids = (board.pendente_aceite || []).map(s => s.id);
+    if (!ids.length) { acceptStart = {}; return; }
+    const { data, error } = await window.supabaseClient.from('sale_history').select('sale_id, created_at').in('sale_id', ids).eq('new_status', 'pendente_aceite').order('created_at', { ascending: false });
+    if (ticket !== loading || error) return;
+    const map = {};
+    (data || []).forEach(h => { if (!map[h.sale_id]) map[h.sale_id] = h.created_at; });
+    acceptStart = map;
+  }
+  // Horas restantes do aceite (negativo = vencido). Sem histórico, usa a última alteração da venda.
+  const acceptLeft = s => (new Date(acceptStart[s.id] || s.updated_at || s.created_at).getTime() + ACCEPT_HOURS * 3600000 - Date.now()) / 3600000;
+  function acceptWhen(s) {
+    const h = acceptLeft(s), title = `Prazo do aceite: ${ACCEPT_HOURS}h após entrar em Aceite pendente${acceptStart[s.id] ? '' : ' (estimado pela última alteração)'}`;
+    if (h <= 0) return { bucket: 'late', cls: 'red', text: `vencido ${Math.floor(-h)}h`, title };
+    return { bucket: h <= 12 ? 'today' : 'next', cls: 'gray', text: `restam ${Math.floor(h)}h`, title };
   }
 
   const todayStr = (offset = 0) => { const d = new Date(Date.now() + offset * DAY); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -86,7 +108,8 @@
   function whenOf(s) {
     const date = s.scheduled_installation_date, hour = String(s.scheduled_installation_start || '').slice(0, 2);
     const h = hour ? ` ${Number(hour)}h` : '';
-    if (['pendente_aceite', 'pendente_instalacao'].includes(s.status) && date) {
+    if (s.status === 'pendente_aceite') return acceptWhen(s);
+    if (s.status === 'pendente_instalacao' && date) {
       const today = todayStr();
       if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { bucket: 'late', cls: 'red', text: `${late} ${late === 1 ? 'dia' : 'dias'}`, title: `Instalação era ${new Date(date + 'T12:00:00').toLocaleDateString('pt-BR')}` }; }
       if (date === today) return { bucket: 'today', cls: 'blue', text: `hoje${h}` };
@@ -122,6 +145,12 @@
     return items;
   }
   const byDate = (a, b) => String(a.scheduled_installation_date || '9999').localeCompare(String(b.scheduled_installation_date || '9999')) || String(a.scheduled_installation_start || '').localeCompare(String(b.scheduled_installation_start || ''));
+  function acceptBuckets(items) {
+    const out = { late: [], today: [], next: [] };
+    items.forEach(s => out[acceptWhen(s).bucket].push(s));
+    Object.values(out).forEach(list => list.sort((a, b) => acceptLeft(a) - acceptLeft(b)));
+    return out;
+  }
   function bucketed(items) {
     const out = { late: [], today: [], next: [] };
     items.forEach(s => out[whenOf(s).bucket].push(s));
@@ -139,7 +168,7 @@
   const colTotal = statuses => sellerFilter ? itemsOf(groupOf(statuses[0])).length : statuses.reduce((n, st) => n + (counts[st] || 0), 0);
 
   function renderBoard() {
-    const analysis = itemsOf('em_analise'), aceite = bucketed(itemsOf('pendente_aceite')), inst = bucketed(itemsOf('pendente_instalacao')), connected = itemsOf('conectado');
+    const analysis = itemsOf('em_analise'), aceite = acceptBuckets(itemsOf('pendente_aceite')), inst = bucketed(itemsOf('pendente_instalacao')), connected = itemsOf('conectado');
     const lateTotal = aceite.late.length + inst.late.length, todayTotal = aceite.today.length + inst.today.length;
     const analysisStale = analysis.filter(s => whenOf(s).bucket === 'late').sort((a, b) => since(a) - since(b)), analysisNew = analysis.filter(s => whenOf(s).bucket !== 'late').sort((a, b) => since(a) - since(b));
     const today = todayStr(), yesterday = todayStr(-1), localDay = s => { const d = new Date(since(s)); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -167,7 +196,7 @@
         </div>
         <div class="kb-column" data-status="pendente_aceite" data-group="pendente_aceite">
           <header><span class="kb-dot" style="background:#2f6fdf"></span>Aceite pendente<b>${colTotal(['pendente_aceite'])}</b></header>
-          <div class="kb-body">${aceite.late.length ? groupBlock('ac-late', 'Instalação atrasada', 'red', aceite.late) : ''}${groupBlock('ac-today', 'Instala hoje', 'blue', aceite.today, '')}${groupBlock('ac-next', 'Próximos dias', '', aceite.next, 'Nenhuma venda')}${limitNote(['pendente_aceite'])}</div>
+          <div class="kb-body">${aceite.late.length ? groupBlock('ac-late', 'Prazo vencido', 'red', aceite.late) : ''}${aceite.today.length ? groupBlock('ac-today', 'Vence em até 12h', 'blue', aceite.today) : ''}${groupBlock('ac-next', 'No prazo', '', aceite.next, aceite.late.length || aceite.today.length ? '' : 'Nenhuma venda')}${limitNote(['pendente_aceite'])}</div>
         </div>
         <div class="kb-column kb-wide" data-status="pendente_instalacao" data-group="pendente_instalacao">
           <header><span class="kb-dot" style="background:#7c3aed"></span>Pendente de instalação<b>${colTotal(['pendente_instalacao'])}</b></header>
