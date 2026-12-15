@@ -6,7 +6,7 @@ body.bko-kanban-mode .bko-list-column,body.bko-kanban-mode #filterTabs,body.bko-
 body.bko-kanban-mode .bko-content{max-width:none}
 body.bko-kanban-mode .bko-layout{display:block}
 body.bko-kanban-mode .bko-workspace:not(.open){display:none}
-body.bko-kanban-mode .bko-workspace.open{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1000px,94vw);height:88dvh;max-height:88dvh;overflow:auto;z-index:1201;background:#fff;border:1px solid #e2e7ef;border-radius:14px;box-shadow:0 30px 90px #13203940}
+body.bko-kanban-mode .bko-workspace.open{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(820px,94vw);height:88dvh;max-height:88dvh;overflow:auto;z-index:1201;background:#fff;border:1px solid #e2e7ef;border-radius:14px;box-shadow:0 30px 90px #13203940}
 .bko-kanban{margin-top:14px}
 
 /* Funil e alertas */
