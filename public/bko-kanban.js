@@ -80,10 +80,11 @@
   }
   // Horas restantes do aceite (negativo = vencido). Sem histórico, usa a última alteração da venda.
   const acceptLeft = s => (new Date(acceptStart[s.id] || s.updated_at || s.created_at).getTime() + ACCEPT_HOURS * 3600000 - Date.now()) / 3600000;
+  const hm = h => h < 1 ? Math.max(1, Math.floor(h * 60)) + 'min' : Math.floor(h) + 'h';
   function acceptWhen(s) {
     const h = acceptLeft(s), title = `Prazo do aceite: ${ACCEPT_HOURS}h após entrar em Aceite pendente${acceptStart[s.id] ? '' : ' (estimado pela última alteração)'}`;
-    if (h <= 0) return { bucket: 'late', cls: 'red', text: `vencido ${Math.floor(-h)}h`, title };
-    return { bucket: h <= 12 ? 'today' : 'next', cls: 'gray', text: `restam ${Math.floor(h)}h`, title };
+    if (h <= 0) return { bucket: 'late', cls: 'red', text: `vencido ${hm(-h)}`, title };
+    return { bucket: h <= 12 ? 'today' : 'next', cls: 'gray', text: `restam ${hm(h)}`, title };
   }
 
   const todayStr = (offset = 0) => { const d = new Date(Date.now() + offset * DAY); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
