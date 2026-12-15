@@ -29,7 +29,6 @@
   const esc = v => escapeHtml(v);
   const since = s => new Date(s.updated_at || s.created_at).getTime();
   const ageLabel = ms => { const d = Math.floor(ms / DAY); if (d >= 1) return d + (d === 1 ? ' dia' : ' dias'); const h = Math.floor(ms / 3600000); return h >= 1 ? h + 'h' : 'agora'; };
-  const staleClass = (s) => { if (['conectado', 'reprovada', 'cancelada'].includes(s.status)) return ''; const d = (Date.now() - since(s)) / DAY; return d >= 5 ? 'stale-high' : d >= 2 ? 'stale-mid' : ''; };
 
   function columnQuery(status) {
     let q = window.listQuery().eq('status', status);
@@ -65,28 +64,59 @@
     renderBoard();
   }
 
+  const LOGOS = ['claro', 'vero', 'desktop', 'alares'];
+  const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const SCHEDULE_STATUSES = ['pendente_aceite', 'pendente_instalacao'];
+  // Alerta do cartão: instalação atrasada/hoje nas colunas com agenda; senão, tempo sem alteração.
+  function alertOf(s) {
+    const date = s.scheduled_installation_date;
+    if (SCHEDULE_STATUSES.includes(s.status) && date) {
+      const today = todayStr();
+      if (date < today) { const late = Math.round((new Date(today + 'T12:00:00') - new Date(date + 'T12:00:00')) / DAY); return { level: 'late', rank: 0, text: `Instalação atrasada · ${late} ${late === 1 ? 'dia' : 'dias'}` }; }
+      if (date === today) return { level: 'today', rank: 1, text: `Instala hoje ${String(s.scheduled_installation_start || '').slice(0, 5)}`.trim() };
+    }
+    if (['conectado', 'reprovada', 'cancelada'].includes(s.status)) return { level: '', rank: 3, text: '' };
+    const d = (Date.now() - since(s)) / DAY;
+    if (d >= 5) return { level: 'stale-high', rank: 1.5, text: `Parada há ${Math.floor(d)} dias` };
+    if (d >= 2) return { level: 'stale-mid', rank: 2, text: `Parada há ${Math.floor(d)} dias` };
+    return { level: '', rank: 3, text: '' };
+  }
+  function sortItems(items) {
+    return items.map(s => [s, alertOf(s)]).sort((a, b) => a[1].rank - b[1].rank || String(a[0].scheduled_installation_date || '9999').localeCompare(String(b[0].scheduled_installation_date || '9999'))).map(x => x[0]);
+  }
+  function operatorMark(name) {
+    const key = LOGOS.find(k => String(name || '').toLowerCase().includes(k));
+    return key ? `<img class="kb-logo" src="operator-logos/${key}.svg" alt="${esc(name)}" width="46" height="18">` : `<span class="kb-operator">${esc(name || 'Operadora')}</span>`;
+  }
+
   function card(s) {
     const isPending = pending && pending.id === s.id;
-    const contract = s.contract_number ? `<span class="kb-contract">Contrato ${esc(s.contract_number)}</span>` : '';
+    const alert = alertOf(s);
     const partner = s.origin === 'parceiro' ? '<span class="partner-origin-badge">Parceiro</span>' : '';
-    const accept = s.acceptance_completed ? '<span class="kb-accept">✓ Aceite</span>' : '';
-    const schedule = s.scheduled_installation_date ? `<span class="kb-schedule">Instalação ${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR'))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : '';
-    return `<button type="button" class="kb-card ${staleClass(s)} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''}>
-      <span class="kb-top"><span class="kb-operator">${esc(s.operators?.name || 'Operadora')}</span><span class="kb-age" title="Sem alteração há">${ageLabel(Date.now() - since(s))}</span></span>
-      <strong class="kb-name">${esc(s.customer_name)}${partner}</strong>
+    const accept = s.acceptance_completed ? '<span class="kb-accept" title="Aceite realizado" aria-label="Aceite realizado">✓</span>' : '';
+    const date = s.scheduled_installation_date ? `<span class="kb-schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4"/></svg>${esc(new Date(s.scheduled_installation_date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} ${esc(String(s.scheduled_installation_start || '').slice(0, 5))}</span>` : '';
+    const contract = s.contract_number ? `<span class="kb-contract">Contrato ${esc(s.contract_number)}<span class="kb-copy" role="button" tabindex="0" data-copy="${esc(s.contract_number)}" title="Copiar contrato" aria-label="Copiar contrato">⧉</span></span>` : '';
+    const badge = alert.text ? `<span class="kb-alert kb-alert-${alert.level}">${esc(alert.text)}</span>` : '';
+    return `<div role="button" tabindex="0" class="kb-card kb-${alert.level || 'ok'} ${isPending ? 'kb-pending' : ''} ${selectedId === s.id ? 'selected' : ''}" data-id="${s.id}" ${isAdmin() && !isPending ? 'draggable="true"' : ''}>
+      <span class="kb-top">${operatorMark(s.operators?.name)}<span class="kb-age" title="Sem alteração há">${ageLabel(Date.now() - since(s))}</span></span>
+      <strong class="kb-name">${esc(s.customer_name)}${accept}${partner}</strong>
       <span class="kb-meta">${esc(s.seller?.full_name || 'Vendedor')} · ${esc(s.plan_name || '')}</span>
-      ${contract}${schedule}${accept}
+      ${badge}
+      ${date || contract ? `<span class="kb-foot">${date}${contract}</span>` : ''}
       ${isPending ? '<span class="kb-pending-note">Aguardando salvar…</span>' : ''}
-    </button>`;
+    </div>`;
   }
 
   function column([status, label], closed = false) {
-    let items = (board[status] || []).filter(s => !(pending && pending.id === s.id));
+    let items = sortItems((board[status] || []).filter(s => !(pending && pending.id === s.id)));
     if (pending && pending.to === status) { const s = sales.find(x => x.id === pending.id); if (s) items = [s, ...items]; }
     const total = counts[status] ?? items.length;
+    const alerts = items.filter(s => ['late', 'stale-high'].includes(alertOf(s).level)).length;
+    const alertsLabel = alerts ? `<em class="kb-col-alerts">${alerts} ${SCHEDULE_STATUSES.includes(status) ? (alerts === 1 ? 'atrasada' : 'atrasadas') : (alerts === 1 ? 'parada' : 'paradas')}</em>` : '';
     const more = total > (board[status] || []).length ? `<p class="kb-more">Mostrando ${(board[status] || []).length} de ${total}. Use a busca ou os filtros para ver as demais.</p>` : '';
     const hint = status === 'conectado' ? '<small>últimos 7 dias</small>' : closed ? '<small>últimos 30 dias</small>' : '';
-    return `<div class="kb-column" data-status="${status}" data-css="${cssStatus[status] || ''}"><header><span class="status-badge ${cssStatus[status] || 'analise'}"><i></i>${label}</span><b>${total}</b>${hint}</header><div class="kb-list">${items.map(card).join('') || '<p class="kb-empty">Nenhuma venda</p>'}${more}</div></div>`;
+    const empty = !items.length && !closed;
+    return `<div class="kb-column ${empty ? 'kb-col-empty' : ''}" data-status="${status}" title="${empty ? esc(label) + ' — nenhuma venda' : ''}"><header><span class="kb-col-title">${label}</span><b>${total}</b>${alertsLabel}${hint}</header><div class="kb-list">${items.map(card).join('') || '<p class="kb-empty">Nenhuma venda</p>'}${more}</div></div>`;
   }
 
   function renderBoard() {
@@ -120,9 +150,21 @@
 
   host.addEventListener('click', e => {
     if (e.target.closest('.kb-closed-toggle')) { closedOpen = !closedOpen; renderBoard(); return; }
+    const copy = e.target.closest('[data-copy]');
+    if (copy) { e.stopPropagation(); copyText(copy); return; }
     const c = e.target.closest('.kb-card');
     if (c) window.openSale(c.dataset.id);
   });
+  host.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const copy = e.target.closest('[data-copy]');
+    if (copy) { e.preventDefault(); copyText(copy); return; }
+    const c = e.target.closest('.kb-card');
+    if (c && e.target === c) { e.preventDefault(); window.openSale(c.dataset.id); }
+  });
+  function copyText(el) {
+    navigator.clipboard?.writeText(el.dataset.copy).then(() => { el.textContent = '✓'; setTimeout(() => { el.textContent = '⧉'; }, 1200); }, () => {});
+  }
 
   let dragId = null, dragFrom = null;
   host.addEventListener('dragstart', e => {
