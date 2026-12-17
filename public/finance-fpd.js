@@ -3,9 +3,9 @@
   if(!user||!['admin','financeiro'].includes(user.profile?.role))return;
   const heading=document.querySelector('.page-heading');if(!heading)return;
   const actions=document.createElement('div');actions.className='finance-heading-actions';
-  const collections=document.querySelector('#collectionsEntry');if(collections)actions.append(collections);
+  const row=document.createElement('div');row.className='finance-entry-row';actions.append(row);const collections=document.querySelector('#collectionsEntry');if(collections)row.append(collections);const desktopEntry=document.querySelector('#desktopEntry');if(desktopEntry)row.append(desktopEntry);
   // The existing collections button may be added after authReady resolves.
-  const observer=new MutationObserver(()=>{const c=heading.querySelector(':scope > #collectionsEntry');if(c)actions.prepend(c)});
+  const observer=new MutationObserver(()=>{const c=heading.querySelector(':scope > #collectionsEntry');if(c)row.prepend(c)});
   observer.observe(heading,{childList:true});
   const entry=document.createElement('button');entry.type='button';entry.className='finance-fpd-entry';entry.id='financeImportFpd';entry.textContent='↑ Importar FPD';actions.append(entry);heading.append(actions);
   const dialog=document.createElement('dialog');dialog.className='finance-fpd-dialog';dialog.setAttribute('aria-labelledby','financeFpdTitle');
