@@ -15,9 +15,15 @@ export function maskAddress(raw){
   return /[A-Za-zÀ-ÿ]{3}/.test(text)?text:'';
 }
 
+// Desktop: texto próprio (editável no agente de cobrança); nunca usa o texto da Claro.
+export const DESKTOP_DEFAULTS={reminder:'Olá, [NOME]! Tudo bem? 😊 Aqui é da CONTACT, sobre a sua internet Desktop. Passando para lembrar que sua fatura de [VALOR] vence em [VENCIMENTO]. Se já pagou, por favor, desconsidere. Precisa de ajuda?',
+  overdue:'Olá, [NOME]! Aqui é da CONTACT, sobre a sua internet Desktop. Sua fatura de [VALOR], com vencimento em [VENCIMENTO], consta em aberto. Se já pagou, nos avise para conferirmos. Podemos ajudar?',
+  urgent:'Olá, [NOME]! Aqui é da CONTACT, sobre a sua internet Desktop. A fatura de [VALOR], com vencimento em [VENCIMENTO], permanece em aberto. Podemos ajudar na regularização? Se já pagou, nos avise para conferirmos.'};
 export function billingMessage(job){
-  const templates={reminder:job.agent.billingReminder,overdue:job.agent.billingOverdue,urgent:job.agent.billingUrgent};
-  const defaults={reminder:'Olá, [NOME]! Tudo bem? 😊 Passando para lembrar que sua fatura de [VALOR] vence em [VENCIMENTO]. Se já realizou o pagamento, por favor, desconsidere. Precisa de ajuda?',
+  const desktop=String(job.operator||'').toLowerCase()==='desktop';
+  const templates=desktop?{reminder:job.agent.billingDesktopReminder,overdue:job.agent.billingDesktopOverdue,urgent:job.agent.billingDesktopUrgent}
+    :{reminder:job.agent.billingReminder,overdue:job.agent.billingOverdue,urgent:job.agent.billingUrgent};
+  const defaults=desktop?DESKTOP_DEFAULTS:{reminder:'Olá, [NOME]! Tudo bem? 😊 Passando para lembrar que sua fatura de [VALOR] vence em [VENCIMENTO]. Se já realizou o pagamento, por favor, desconsidere. Precisa de ajuda?',
     overdue:'Olá, [NOME]! Sua fatura de [VALOR], com vencimento em [VENCIMENTO], consta em aberto no nosso financeiro. Caso já tenha pago, nos avise para conferirmos. Podemos ajudar?',
     urgent:'Olá, [NOME]! A fatura de [VALOR], com vencimento em [VENCIMENTO], permanece em aberto no nosso financeiro. Podemos ajudar na regularização? Se já pagou, nos avise para conferirmos.'};
   if(!Object.hasOwn(defaults,job.kind)||!/^\d{4}-\d{2}-\d{2}$/.test(job.due_date)||!Number.isFinite(Number(job.amount))||Number(job.amount)<=0)throw Error('invalid_financial_context');
