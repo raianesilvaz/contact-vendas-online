@@ -20,3 +20,18 @@ begin
 end
 $mig$;
 notify pgrst,'reload schema';
+
+-- Textos Desktop = cópia dos textos atuais da Claro, trocando só a linha da operadora.
+-- Só preenche se ainda não existir (não sobrescreve texto editado na tela).
+update public.contact_ai_agents a
+   set config = a.config || (
+     select coalesce(jsonb_object_agg('billingDesktop'||substr(k,8), replace(a.config->>k, '🌐 Operadora: Claro', '🌐 Operadora: Desktop')), '{}'::jsonb)
+       from unnest(array['billingReminder','billingOverdue','billingUrgent']) k
+      where a.config->>k is not null and a.config->>('billingDesktop'||substr(k,8)) is null)
+ where a.deleted_at is null and a.config->>'category' = 'Cobrança';
+
+-- Prompt da IA: a operadora segue a mensagem de cobrança enviada (Claro ou Desktop).
+update public.contact_ai_agents a
+   set config = jsonb_set(a.config, '{prompt}', to_jsonb(replace(a.config->>'prompt',
+       '🌐 Operadora: Claro', '🌐 Operadora: [a mesma da mensagem de cobrança enviada: Claro ou Desktop]')))
+ where a.deleted_at is null and a.config->>'category' = 'Cobrança' and a.config->>'prompt' like '%🌐 Operadora: Claro%';
