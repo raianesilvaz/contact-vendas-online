@@ -62,3 +62,10 @@ test('pre-send failure returns and records the real reason',async()=>{
  const r2=await billingDispatch(request(),env,async(url,o)=>{if(url.includes('/connectionState/'))return res({instance:{state:'close'}});if(url.includes('fetchInstances'))return res([{name:job.instance,connectionStatus:'close'}]);const op=JSON.parse(o.body).p_operation;return res(op==='start'?job:{ok:true})});
  assert.equal((await r2.json()).reason,'number_disconnected');
 });
+
+test('Desktop usa mensagem própria, nunca a da Claro',()=>{
+ const base={kind:'reminder',due_date:'2026-12-09',amount:99.9,customer_name:'Ana',agent:{billingReminder:'CLARO [NOME]'}};
+ assert.equal(billingMessage(base),'CLARO Ana');
+ assert.match(billingMessage({...base,operator:'desktop'}),/internet Desktop/);
+ assert.equal(billingMessage({...base,operator:'Desktop',agent:{billingReminder:'CLARO',billingDesktopReminder:'DESK [NOME]'}}),'DESK Ana');
+});
