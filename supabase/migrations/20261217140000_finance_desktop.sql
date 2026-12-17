@@ -2,6 +2,30 @@
 -- instaladas a partir de 01/11/2026 (Claro continua com 4 faturas).
 -- A cobrança automática (contact_billing.candidates) continua só para Claro.
 
+-- Trava do Financeiro: aceita Claro e Desktop instalada a partir de 01/11/2026.
+create or replace function public.validate_finance_account_eligibility()
+returns trigger language plpgsql set search_path = '' as $$
+declare
+  sale_installation_date date;
+  op_name text;
+begin
+  select s.installation_date, lower(trim(coalesce(o.name, '')))
+    into sale_installation_date, op_name
+    from public.sales s
+    join public.operators o on o.id = s.operator_id
+   where s.id = new.sale_id;
+
+  if sale_installation_date is null
+     or not (op_name = 'claro'
+             or (op_name = 'desktop' and sale_installation_date >= date '2026-11-01')) then
+    raise exception 'Somente vendas Claro, ou Desktop instaladas a partir de 01/11/2026, com data de instalação podem entrar no Financeiro.'
+      using errcode = '23514';
+  end if;
+
+  new.installation_date := sale_installation_date;
+  return new;
+end $$;
+
 create or replace function public.create_finance_account_for_connected_claro()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
