@@ -7,7 +7,7 @@
   // The existing collections button may be added after authReady resolves.
   const observer=new MutationObserver(()=>{const c=heading.querySelector(':scope > #collectionsEntry');if(c)row.prepend(c)});
   observer.observe(heading,{childList:true});
-  const entry=document.createElement('button');entry.type='button';entry.className='finance-fpd-entry';entry.id='financeImportFpd';entry.textContent='↑ Importar FPD';actions.append(entry);heading.append(actions);
+  const entry=document.createElement('button');entry.type='button';entry.className='finance-fpd-entry';entry.id='financeImportFpd';entry.textContent='↑ Importar FPD';if(new URLSearchParams(location.search).get('op')==='desktop')entry.hidden=true;actions.append(entry);heading.append(actions);
   const dialog=document.createElement('dialog');dialog.className='finance-fpd-dialog';dialog.setAttribute('aria-labelledby','financeFpdTitle');
   dialog.innerHTML=`<header><div class="finance-fpd-heading"><span class="finance-fpd-icon" aria-hidden="true">↥</span><div><span class="finance-fpd-eyebrow">ATUALIZAÇÃO FINANCEIRA</span><h2 id="financeFpdTitle">Importar FPD</h2><p>Confira os pagamentos antes de atualizar seus boletos.</p></div></div><button type="button" data-close aria-label="Fechar importação">×</button></header>
   <div class="finance-fpd-body"><label class="finance-fpd-upload"><span class="finance-fpd-upload-icon" aria-hidden="true">↥</span><span class="finance-fpd-upload-copy"><strong id="financeFpdFileName">Selecione a planilha da Claro</strong><span>Arquivos .xlsb ou .xlsx · até 20 MB</span></span><span class="finance-fpd-file-button">Escolher arquivo</span><input id="financeFpdFile" aria-label="Selecionar planilha FPD" type="file" accept=".xlsb,.xlsx"></label>
