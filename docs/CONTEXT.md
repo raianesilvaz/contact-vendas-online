@@ -190,6 +190,7 @@ Também existe atualização manual no topo como alternativa operacional quando 
 
 ## FPD — versão inicial (05/11/2026)
 - Financeiro → Envio de Cobranças → FPD, depois de Histórico.
+- Cobrança automática Desktop: só a 1ª fatura e uma única mensagem por cliente (textos próprios no agente de cobrança). Claro: faturas 1 a 4, repetindo após o intervalo configurado.
 - Importação Excel com prévia, contrato/fatura únicos; Cliente e Vendedor consultados em sales/profiles apenas para leitura.
 - Status e Observação editáveis com salvamento explícito por linha e controle de concorrência.
 - Uma única tabela vigente: cada importação substitui todos os registros e tratamentos FPD, sem histórico.
