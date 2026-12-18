@@ -39,3 +39,4 @@
 .finance-tools input:focus,.finance-tools select:focus{border-color:#008b8b;box-shadow:0 0 0 3px #008b8b18}
 
 .finance-entry-row{display:flex;gap:8px}.finance-entry-row>*{flex:1 1 auto;justify-content:center}.finance-desktop-entry{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:6px 14px;border-radius:10px;border:1px solid #008b8e;background:#fff;color:#007c80;text-decoration:none;font-size:12px;font-weight:700}.finance-desktop-entry img{height:22px;width:55px;object-fit:contain;border-radius:4px}.finance-desktop-entry:hover{background:#effaf9}
+.finance-tools select[hidden],.risk-card[hidden],.risk-grid[hidden],.finance-table-wrap th[hidden]{display:none}
