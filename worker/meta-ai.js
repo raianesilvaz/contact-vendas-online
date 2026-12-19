@@ -46,7 +46,27 @@ export function unavailableGreeting(messages, name) {
   return `Oi${who ? ', ' + who : ''}! Sua mensagem não chegou completa, mas posso te ajudar com internet. Me passa seu CEP que eu vejo as ofertas pra você?`;
 }
 
-export async function runMetaAi(items, env, fetchApi = fetch, wait = ms => new Promise(r => setTimeout(r, ms))) {
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Falhas passageiras da Datafy/Meta (ex.: HTTP 502 "Bad Gateway", 503, 504, 429): a mensagem não saiu,
+// então tenta de novo algumas vezes com uma pequena pausa antes de marcar como falha.
+// Erros definitivos (400, 401, 403, janela fechada...) não são repetidos.
+export const DATAFY_RETRY_DELAYS_MS = [1000, 2500];
+const transient = status => status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+export async function datafySend(fetchApi, token, reserved, body, pause = sleep) {
+  for (let attempt = 0; ; attempt++) {
+    const upstream = await fetchApi(`${DATAFY_BASE}/${reserved.phoneNumberId}/messages`, {method: 'POST', redirect: 'manual',
+      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+      body: JSON.stringify({messaging_product: 'whatsapp', recipient_type: 'individual', to: String(reserved.to), type: 'text',
+        text: {preview_url: false, body}})});
+    const sent = await upstream.json().catch(() => null);
+    if (upstream.ok || !transient(upstream.status) || attempt >= DATAFY_RETRY_DELAYS_MS.length) return {upstream, sent};
+    console.warn('datafy transient error, retrying', upstream.status);
+    await pause(DATAFY_RETRY_DELAYS_MS[attempt]);
+  }
+}
+
+export async function runMetaAi(items, env, fetchApi = fetch, wait = sleep, pause = sleep) {
   const token = String(env.DATAFY_TOKEN || '').trim();
   if (!items.length || !env.OPENAI_API_KEY || !/^sk_live_[A-Za-z0-9_-]{8,}$/.test(token)) return [];
   const base = String(env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -91,11 +111,7 @@ export async function runMetaAi(items, env, fetchApi = fetch, wait = ms => new P
       await rpc('meta_attendance_ai_reply', {p_message_id: job.message_id, p_operation: 'failed', p_error: 'Número inválido no cadastro'});
       return {wamid, done: false, reason: 'invalid_number'};
     }
-    const upstream = await fetchApi(`${DATAFY_BASE}/${reserved.phoneNumberId}/messages`, {method: 'POST', redirect: 'manual',
-      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
-      body: JSON.stringify({messaging_product: 'whatsapp', recipient_type: 'individual', to: String(reserved.to), type: 'text',
-        text: {preview_url: false, body}})});
-    const sent = await upstream.json().catch(() => null);
+    const {upstream, sent} = await datafySend(fetchApi, token, reserved, body, pause);
     const receipt = sent?.messages?.[0]?.id;
     if (upstream.ok && typeof receipt !== 'string') return {wamid, done: false, reason: 'unconfirmed'}; // fica pendente
     if (!upstream.ok) {
@@ -110,7 +126,7 @@ export async function runMetaAi(items, env, fetchApi = fetch, wait = ms => new P
 
 // Retomada (reengajamento) no canal oficial. Roda pelo cron do Worker (a cada minuto): o banco escolhe as
 // conversas em que a IA respondeu e o cliente sumiu, conforme os intervalos configurados no agente.
-export async function runMetaFollowups(env, fetchApi = fetch) {
+export async function runMetaFollowups(env, fetchApi = fetch, pause = sleep) {
   const token = String(env.DATAFY_TOKEN || '').trim();
   if (!env.OPENAI_API_KEY || !/^sk_live_[A-Za-z0-9_-]{8,}$/.test(token)) return [];
   const base = String(env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
@@ -148,11 +164,7 @@ export async function runMetaFollowups(env, fetchApi = fetch) {
       await rpc('meta_attendance_followup_reply', {p_id: job.id, p_operation: 'failed', p_error: 'Número inválido no cadastro'});
       return {id: job.id, done: false, reason: 'invalid_number'};
     }
-    const upstream = await fetchApi(`${DATAFY_BASE}/${reserved.phoneNumberId}/messages`, {method: 'POST', redirect: 'manual',
-      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
-      body: JSON.stringify({messaging_product: 'whatsapp', recipient_type: 'individual', to: String(reserved.to), type: 'text',
-        text: {preview_url: false, body}})});
-    const sent = await upstream.json().catch(() => null);
+    const {upstream, sent} = await datafySend(fetchApi, token, reserved, body, pause);
     const receipt = sent?.messages?.[0]?.id;
     if (upstream.ok && typeof receipt !== 'string') return {id: job.id, done: false, reason: 'unconfirmed'};
     if (!upstream.ok) {
