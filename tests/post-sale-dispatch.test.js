@@ -8,7 +8,11 @@ const res=x=>Response.json(x);
 
 test('contract message fills sale data with default template',()=>{
  const text=postSaleMessage(job);
- assert.match(text,/Olá, Cliente!/);assert.match(text,/ABC123/);assert.match(text,/20\/12\/2026/);assert.match(text,/08:00 às 12:00/);assert.match(text,/Claro/);
+ assert.match(text,/Olá, Cliente Teste Silva!/);assert.match(text,/ABC123/);assert.match(text,/20\/12\/2026/);assert.match(text,/08:00 às 12:00/);assert.match(text,/Claro/);
+});
+test('[NOME] uses the full customer name in the three messages',()=>{
+ for(const kind of ['contract','install_reminder','welcome'])assert.match(postSaleMessage({...job,kind,customer_name:' Cliente  Teste Silva '}),/, Cliente Teste Silva!/);
+ assert.match(postSaleMessage({...job,customer_name:''}),/Olá, cliente!/);
 });
 test('custom templates per kind, single start time and unknown variable',()=>{
  assert.equal(postSaleMessage({...job,kind:'install_reminder',install_end:null,agent:{postSaleReminder:'[NOME_COMPLETO] às [HORARIO]'}}),'Cliente Teste Silva às 08:00');
