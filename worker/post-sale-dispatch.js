@@ -16,9 +16,10 @@ export function postSaleMessage(job){
   if(!Object.hasOwn(POST_SALE_DEFAULTS,job.kind))throw Error('invalid_sale_context');
   if(job.kind!=='welcome'&&(!/^\d{4}-\d{2}-\d{2}$/.test(job.install_date||'')||!hhmm(job.install_start)))throw Error('invalid_sale_context');
   const start=hhmm(job.install_start),end=hhmm(job.install_end);
+  const fullName=String(job.customer_name||'').trim().replace(/\s+/g,' ')||'cliente';
   const replacements={
-    NOME:String(job.customer_name||'').trim().split(/\s+/)[0]||'cliente',
-    NOME_COMPLETO:String(job.customer_name||'').trim()||'cliente',
+    NOME:fullName,
+    NOME_COMPLETO:fullName,
     CONTRATO:String(job.contract||'').trim(),
     OPERADORA:String(job.operator||'').trim(),
     PLANO:String(job.plan||'').trim(),
