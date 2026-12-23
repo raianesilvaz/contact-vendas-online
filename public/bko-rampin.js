@@ -40,11 +40,16 @@
       window.showToast?.(next?`Venda ${next}`:'Empresa removida',next?'A empresa parceira foi atualizada.':'A identificação da empresa foi removida.');
     });
   }
+  // Busca só cartões ainda não consultados; antes o MutationObserver reagia ao próprio badge e consultava todas as vendas sem parar.
+  let lastFull=Date.now();
   async function refresh(){
     if(busy||!db())return;busy=true;
     try{
-      const ids=[...document.querySelectorAll('.bko-card[data-id]')].map(card=>card.dataset.id).filter(Boolean);
-      if(ids.length){const{data,error}=await db().from('sales').select('id,partner_company,is_rampin').in('id',ids);if(!error)(data||[]).forEach(s=>flags.set(String(s.id),labelFor(s)))}
+      const all=[...new Set([...document.querySelectorAll('.bko-card[data-id]')].map(card=>card.dataset.id).filter(Boolean))];
+      const full=!document.hidden&&Date.now()-lastFull>=300000;
+      const ids=full?all:all.filter(id=>!flags.has(id));
+      if(full)lastFull=Date.now();
+      for(let i=0;i<ids.length;i+=150){const chunk=ids.slice(i,i+150);const{data,error}=await db().from('sales').select('id,partner_company,is_rampin').in('id',chunk);if(error)continue;chunk.forEach(id=>{if(!flags.has(id))flags.set(id,null)});(data||[]).forEach(s=>flags.set(String(s.id),labelFor(s)))}
       decorateCards();await decorateDetail();
     }finally{busy=false}
   }
