@@ -23,6 +23,12 @@
 ## Telas principais (`public/`)
 Vendas/BKO (`index.html`, `bko.*`), Atendimentos (`atendimentos.*`), Agentes IA (`agentes-ia.*`), Cobranças/FPD (`cobrancas*`, `billing-*`), Campanhas, Chips/Números, Cobertura (`coverage-*`, dados em `coverage-data/` — não ler), Comissão, Bônus, Contatos, Configurações.
 
+### Consultas periódicas (egress do Supabase)
+Plano Pro com limite de gastos ligado: passar da cota de egress trava o projeto (aconteceu em 2026-12-23). Regras para scripts de tela:
+- `setInterval` de consulta: mínimo 30–60 s e sempre `if(!document.hidden)`; preferir Realtime ou guardar no navegador o que muda pouco (configurações, perfil).
+- `MutationObserver` que consulta o banco: só buscar IDs ainda não consultados (o próprio badge/cartão dispara o observer; ver `bko-rampin.js`).
+- Para investigar consumo: `query_logs` em `edge_logs`, agrupando por `request.path` e `request.search` (o tamanho da resposta não é registrado; use contagem e `content_range`).
+
 ### RPCs de atendimento/anúncios mais usadas (Supabase, `public`)
 - `contact_attendance_queue_snapshot` (lista), `contact_attendance_unread_total` (contador do menu: conversas suas com mensagem nova + aguardando), `contact_attendance_context` (card Venda/cobrança: cobrança do ciclo, depois de ciclos anteriores do mesmo contato, depois telefone incl. `remoteJidAlt`).
 - `contact_attendance_transfer` / `meta_attendance_transfer` + `contact_attendance_transfer_targets` (botão Transferir).
