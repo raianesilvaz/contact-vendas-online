@@ -29,6 +29,9 @@ Plano Pro com limite de gastos ligado: passar da cota de egress trava o projeto 
 - `MutationObserver` que consulta o banco: só buscar IDs ainda não consultados (o próprio badge/cartão dispara o observer; ver `bko-rampin.js`).
 - Para investigar consumo: `query_logs` em `edge_logs`, agrupando por `request.path` e `request.search` (o tamanho da resposta não é registrado; use contagem e `content_range`).
 
+### Saúde do sistema (`saude.*`)
+`get_system_health` (só admin) devolve números, envios de 24h, rotinas do pg_cron e espaço por área; a tela relê a cada 60 s se visível. Número só conta como conectado com sinal (`contact_guardian.number_presence`) nos últimos 5 min. Evolution e OpenAI são verificadas só ao abrir ou em Atualizar. Rotina nova no pg_cron: incluir o nome amigável em `ROUTINES`. Egress não é acessível pelo banco (link para o painel).
+
 ### RPCs de atendimento/anúncios mais usadas (Supabase, `public`)
 - `contact_attendance_queue_snapshot` (lista), `contact_attendance_unread_total` (contador do menu: conversas suas com mensagem nova + aguardando), `contact_attendance_context` (card Venda/cobrança: cobrança do ciclo, depois de ciclos anteriores do mesmo contato, depois telefone incl. `remoteJidAlt`).
 - `contact_attendance_transfer` / `meta_attendance_transfer` + `contact_attendance_transfer_targets` (botão Transferir).

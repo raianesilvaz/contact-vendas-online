@@ -35,7 +35,7 @@ Testar falha de importação sem perder a tabela anterior, contratos não encont
 
 ## Retenção de dados no banco
 
-O plano Free do Supabase tem 500 MB (em 2026-12-11: 239 MB). Limpezas automáticas:
+Plano Pro do Supabase: 8 GB de banco incluídos (239 MB em 2026-12-11; 463 MB em 2026-12-23). A tela Saúde do sistema usa esse limite (`DB_LIMIT` em `public/saude.js`). Limpezas automáticas:
 
 | Dados | Retenção | Rotina |
 |---|---|---|
