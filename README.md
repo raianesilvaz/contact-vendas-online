@@ -12,6 +12,33 @@ Sistema interno da CONTACT para vendas de internet: do atendimento no WhatsApp a
 4. O responsável recebe o retorno no sistema, em tempo real.
 5. O cliente recebe as mensagens de pós-venda e, quando necessário, as de cobrança.
 
+## Telas
+
+As imagens usam **dados fictícios**.
+
+### Fila BKO
+
+<img src="docs/screenshots/fila-bko.png" alt="Fila BKO em Kanban, com as vendas separadas por etapa" width="100%">
+
+### Atendimentos
+
+<img src="docs/screenshots/atendimentos.png" alt="Tela de Atendimentos com uma conversa de WhatsApp e os dados do contato" width="100%">
+
+### Painel de produtividade
+
+<img src="docs/screenshots/painel.png" alt="Painel com os resultados da equipe no mês" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><strong>Nova venda</strong><br><img src="docs/screenshots/nova-venda.png" alt="Formulário de cadastro de uma nova venda" width="100%"></td>
+    <td width="50%"><strong>Saúde do sistema</strong><br><img src="docs/screenshots/saude.png" alt="Tela Saúde do sistema com números, envios e serviços" width="100%"></td>
+  </tr>
+  <tr>
+    <td width="50%"><strong>Login</strong><br><img src="docs/screenshots/login.png" alt="Tela de login do CONTACT" width="100%"></td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
 ## O que o sistema faz
 
 | Área | Funções |
