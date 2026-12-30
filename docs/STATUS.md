@@ -37,7 +37,7 @@
 - [segurança] Remover hostname e caminho de chave da VPS de `services/evolution/vps/README.md` (repositório público) (2026-12-11)
 - [infra] Limpar ~200 branches remotas já mescladas (com autorização) (2026-12-11)
 - [infra] `/deployment-version.json` responde 404 em produção: o build da Cloudflare (Workers Builds) parece não rodar `npm run build`; conferir o comando de build no painel antes de usar esse arquivo para verificar deploys (2026-12-11)
-- [docs] README reescrito (fluxo, áreas, perfis, tecnologias, publicação e índice de documentos), sem as imagens antigas — branch `claude/readme`. Próximo: merge; opcional: novas imagens das telas com dados fictícios e apagar `docs/screenshots/` (2026-12-30)
+- [docs] README reescrito (PR #264, mesclado em 2026-12-30) e com seis imagens atuais das telas, feitas com dados fictícios — branch `claude/readme-imagens`. Próximo: merge; refazer as imagens quando o visual mudar (2026-12-30)
 - [produto] Decisões em aberto: comissão por indicação, métricas e dashboard de Parceiros — ver `docs/CONTEXT.md`
 
 ## Bloqueado
